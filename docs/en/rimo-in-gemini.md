@@ -2,7 +2,7 @@
 
 [English](../en/rimo-in-gemini.md) | [日本語](../ja/rimo-in-gemini.md)
 
-Connect Rimo to **Gemini** and ask about your meeting notes right inside Gemini Spark. Spark looks things up in Rimo and answers:
+Connect Rimo to **Gemini** and ask about your meeting notes right inside a Gemini chat. Gemini looks things up in Rimo and answers:
 
 - *"Show me my Rimo notes from last week."*
 - *"Summarise last week's client meeting from Rimo."*
@@ -15,7 +15,7 @@ There is **nothing to install**. You add one link in Gemini's settings, sign in 
 https://mcp.rimo.app/mcp
 ```
 
-Rimo goes in as a **custom app for Spark** — Google's term for an MCP server you add yourself. Everything below lives in **Spark**, not in ordinary Gemini chat.
+Rimo goes in as a **custom app** — Google's term for an MCP server you add yourself. You add it under **Customize → Connectors** and then use it in an ordinary Gemini chat.
 
 > Using Claude, ChatGPT, or Microsoft Copilot instead? See [Rimo in Claude](rimo-in-claude.md), [Rimo in ChatGPT](rimo-in-chatgpt.md), or [Rimo in Microsoft Copilot](rimo-in-microsoft.md). On your own machine with a coding tool (Claude Code, Cursor, Codex)? See [Rimo in Coding Tools](setup-guide.md).
 
@@ -24,10 +24,10 @@ Rimo goes in as a **custom app for Spark** — Google's term for an MCP server y
 ## Before you start
 
 - A **Rimo account** — the same one you normally sign in with, in a team / organization.
-- **Gemini Spark** on a **Google AI Pro** or **Google AI Ultra** plan. Your plan shows next to your name at the bottom of the Gemini sidebar.
-- **A computer.** You add a custom app from Gemini on the web. Once it's connected it works in Spark on mobile too.
+- A **Google AI Pro** or **Google AI Ultra** plan. Your plan shows next to your name at the bottom of the Gemini sidebar.
+- **A computer.** You add a custom app from Gemini on the web. Once it's connected it works in the Gemini mobile app too.
 
-Spark and custom apps are both marked **BETA** and are still rolling out, so what you see can differ by account and region — Google lists the current conditions on [its own help page](https://support.google.com/gemini/answer/17209137). If the **Custom apps for Spark** section isn't there, that's why.
+Custom apps are still rolling out, so what you see can differ by account and region — Google lists the current conditions on [its own help page](https://support.google.com/gemini/answer/17209137). If the **Custom** button isn't there, that's why.
 
 You never type a Rimo password or key into Gemini. You sign in on Rimo's own page, in your browser.
 
@@ -35,27 +35,26 @@ You never type a Rimo password or key into Gemini. You sign in on Rimo's own pag
 
 ## Add Rimo as a custom app
 
-1. Open [gemini.google.com](https://gemini.google.com) on your computer and switch from **Chat** to **Spark** at the top of the sidebar.
-2. In the sidebar, under **Customize**, click **Connected Apps**.
-3. On the **Connected Apps** page, click the **Custom apps** tab.
+1. Open [gemini.google.com](https://gemini.google.com) on your computer and click **Customize** in the sidebar.
+2. Open the **Connectors** tab and click **+ Custom**.
 
-   ![The Gemini sidebar with Spark selected and Connected Apps open, and the Custom apps tab on the Connected Apps page](../images/assets/gemini-connected-apps.png)
+   ![The Gemini sidebar with Customize selected, the Connectors tab open, and the + Custom button](../images/assets/gemini-connectors.png)
 
-4. Scroll to **Custom apps for Spark**. In **Add a custom app link to get started**, paste the Rimo MCP server URL and click **Next**.
+3. The **Connect to an MCP server** dialog opens. Paste the Rimo MCP server URL into **MCP Server URL**, leave **Additional settings** alone, and click **Next**.
 
    ```
    https://mcp.rimo.app/mcp
    ```
 
-   ![The Custom apps for Spark section with the Rimo MCP server URL pasted in and the Next button](../images/assets/gemini-add-custom-app-link.png)
+   ![The Connect to an MCP server dialog with the Rimo MCP server URL pasted in and the Next button](../images/assets/gemini-add-custom-app-link.png)
 
-5. The **Set up a custom connected app** dialog opens with the link already filled in. Leave **Advanced Settings** alone and click **Next**.
+4. In **Connect this MCP server**, scroll down, tick **I understand and accept the security and privacy risks of connecting this custom app**, and click **Connect**.
 
-   ![The Set up a custom connected app dialog with the Rimo link filled in, Advanced Settings collapsed, and the Next button](../images/assets/gemini-setup-dialog.png)
+   ![The Connect this MCP server dialog scrolled to the risk checkbox and the Connect button](../images/assets/gemini-accept-risks.png)
 
-6. Tick **I understand and accept the security and privacy risks of connecting this custom app**, click **Connect**, then **Agree and continue** on the screens that follow.
+5. On **Link your Google Account and [Custom] Rimo account**, scroll down and click **Agree and continue**.
 
-   ![The dialog scrolled to the risk checkbox and the Connect button](../images/assets/gemini-accept-risks.png)
+   ![The Link your Google Account and [Custom] Rimo account dialog with the Agree and continue button](../images/assets/gemini-link-account.png)
 
 ---
 
@@ -68,29 +67,29 @@ Gemini sends you to Rimo's own page, headed **Do you allow access to Google?**
 
    ![Rimo's Do you allow access to Google? page with the Account to grant access dropdown and the Allow access button](../images/assets/gemini-rimo-allow-access.png)
 
-3. Back in Gemini, **Save your custom app** appears. The name is filled in as **Rimo Voice** — change it if you like — and **Available actions** lists the Rimo tools Gemini found. Click **Connect**.
+3. Back in Gemini, **Save your custom app** appears. The name is filled in as **Rimo**, with the Rimo logo — change the name if you like — and **Available actions** lists the Rimo tools Gemini found. Click **Connect**.
 
-   ![The Save your custom app dialog showing the name Rimo Voice and the list of available actions](../images/assets/gemini-save-custom-app.png)
+   ![The Save your custom app dialog showing the Rimo logo, the name Rimo, and the list of available actions](../images/assets/gemini-save-custom-app.png)
 
-Rimo Voice now sits under **Custom apps for Spark** with its toggle on, its handle **@Rimo Voice**, and when it last synced.
+Rimo now sits under **Custom apps** at the bottom of the **Connectors** tab. Its handle is **@Rimo**.
 
-![The Rimo Voice card under Custom apps for Spark, toggle on, showing @Rimo Voice, the last sync time, and More details](../images/assets/gemini-app-connected.png)
+![Rimo listed under Custom apps on the Connectors tab](../images/assets/gemini-app-connected.png)
 
-> You won't need to do this again unless you disconnect or remove the app.
+> You won't need to do this again unless you disconnect or delete the app.
 
 ---
 
-## Use it in Spark
+## Use it in a chat
 
-1. In **Spark**, open **Tasks** and click **Describe a task**.
+1. Start a **New chat**, type `@`, and choose **Rimo** under **Connectors**. (Or click **⋯** next to Rimo under **Custom apps** and choose **Use now**.)
 
-   ![The Spark Tasks page with the Describe a task box](../images/assets/gemini-spark-tasks.png)
+   ![The @ menu in a new Gemini chat with Rimo marked under Connectors](../images/assets/gemini-at-mention.png)
 
-2. Ask in plain language — you don't have to name the app, and Spark will reach for Rimo on its own. To point it at Rimo explicitly, mention **@Rimo Voice** in your prompt.
+2. Ask in plain language after it. Gemini often reaches for Rimo on its own when you mention your Rimo notes, but choosing **@Rimo** makes sure it does.
 
-3. Spark runs it as a task and shows what it did, e.g. *"Show me my Rimo notes from last week."*
+3. Gemini looks it up in Rimo and answers, e.g. *"Show me my Rimo notes from last week."*
 
-   ![A Spark task answering Show me my Rimo notes from last week, listing notes with date, duration, status, and ID](../images/assets/gemini-spark-answer.png)
+   ![Gemini answering Show me my Rimo notes from last week with a table of notes showing date, title, duration, type, and status](../images/assets/gemini-chat-answer.png)
 
 ---
 
@@ -110,31 +109,33 @@ Rimo only ever shows Gemini what **you** can see in Rimo.
 
 ## Switching accounts & turning it off
 
-- **One account at a time.** A connection looks at the single account you picked on the **Do you allow access to Google?** page. To use a different one, remove the app and add it again, choosing the other account.
-- **Turn it off for now.** On the **Rimo Voice** card under **Custom apps for Spark**, switch the toggle off. The app stays set up; Spark just stops using it.
-- **Disconnect.** Click **More details** on the card and choose to disconnect. This revokes the access you granted but keeps the app in your settings, so you can sign in again later.
-- **Remove it.** Use **More details** to remove the app, which unlinks the server from your Google Account.
+Click **Rimo** under **Custom apps** to open its page, which has **Disconnect** and a **⋯** menu.
+
+![The Rimo page with its @Rimo handle, the Disconnect button, and the ⋯ menu marked](../images/assets/gemini-app-details.png)
+
+- **One account at a time.** A connection looks at the single account you picked on the **Do you allow access to Google?** page. To use a different one, delete the app and add it again, choosing the other account.
+- **Disconnect.** Click **Disconnect**. Gemini stops using Rimo, but the app stays under **Custom apps**, so you can connect and sign in again later.
+- **Delete it.** Open **⋯**, choose **Delete**, and confirm. This removes the server from Gemini and unlinks it from your Google Account. You can add it again with the same link at any time.
 
 ---
 
 ## If something doesn't work
 
-**There's no "Custom apps for Spark" section.** Check that you're on **Spark** rather than **Chat**, and on the **Custom apps** tab of **Connected Apps**. Custom apps need a **Google AI Pro** or **Ultra** plan and are still rolling out — see [Before you start](#before-you-start).
+**There's no Custom button.** Check that you're on the **Connectors** tab of **Customize**. Custom apps need a **Google AI Pro** or **Ultra** plan and are still rolling out — see [Before you start](#before-you-start).
 
-**Spark never uses Rimo.** Make sure the **Rimo Voice** toggle is on under **Custom apps for Spark**, and that you're in **Spark → Tasks** rather than ordinary Gemini chat. Naming **@Rimo Voice** in the prompt removes any doubt.
+**Gemini never uses Rimo.** Make sure Rimo is listed under **Custom apps** and is connected, then choose **@Rimo** in your prompt. Without it, Gemini may reach for a different app instead.
 
-**Gemini can't find a note you know exists.** It only sees what your own account can see, in the one account you granted access to. If the note belongs to a different organization, remove the app, add it again, and pick that one on the **Do you allow access to Google?** page. A note a colleague never shared with you won't show up.
+**Gemini can't find a note you know exists.** It only sees what your own account can see, in the one account you granted access to. If the note belongs to a different organization, delete the app, add it again, and pick that one on the **Do you allow access to Google?** page. A note a colleague never shared with you won't show up.
 
-**Rimo's tools look out of date.** The card shows when it last synced. Removing and re-adding the app gets you a fresh tool list.
+**Rimo's tools look out of date.** Delete the app and add it again to get a fresh tool list.
 
-**It worked before and now it doesn't.** Open **More details** on the card: if it shows as disconnected, connect and sign in again.
+**It worked before and now it doesn't.** Click **Rimo** under **Custom apps**: if it shows as disconnected, connect and sign in again. If that doesn't help, delete the app and add it again.
 
 ---
 
 ## Official Gemini help
 
-- [Connect & manage custom apps for Gemini Spark](https://support.google.com/gemini/answer/17209137)
-- [What's new for Gemini Spark](https://support.google.com/gemini/answer/17171264)
+- [Connect & manage custom apps for Gemini Apps](https://support.google.com/gemini/answer/17209137)
 
 ---
 

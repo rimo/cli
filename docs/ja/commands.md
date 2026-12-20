@@ -9,8 +9,10 @@
 **出力の取り決め。** すべてのコマンドはデフォルトで stdout に JSON を出力します。
 人間が読みやすい表形式が欲しい場合は `--pretty` を付けてください。
 一部の人間向けコマンドは成功時にプレーンテキストを出力します（エラーは常に JSON）:
-`rimo version`、`rimo upgrade`、`rimo note ask`、および `--transcript` /
-`--document` / `--full` / `--meeting-chat` / `--document-id` を指定した `rimo note get`。
+`rimo version`、`rimo upgrade`、`rimo note ask`、`rimo note get --full`（と非推奨の
+コンテンツ系フラグ）、
+`rimo note transcript get`、`rimo note document get`、`rimo note chat get`（`--format json` を指定しない場合）、
+および `rimo note asset get`（`--json` を指定しない場合は Markdown）。
 
 以下の例は各レスポンスの形状を示すものです。すべてのフィールドについて型・説明・
 必ず含まれるかどうかを確認するには
@@ -60,6 +62,8 @@ rimo auth login
    ページに短いコードが表示されます。
 3. プロンプトでそのコードをターミナルに貼り付けます。
 4. 上記と同様にトークンを保存し、エイリアスを登録します。
+
+SSH 経由、ディスプレイのない Linux、Docker 内では、`rimo auth login` は自動的にこのフローを使います。
 
 **フラグ**
 
@@ -112,7 +116,8 @@ rimo auth logout [--account <alias|email|org>]
 
 1. 入力を正確なエイリアスに解決します（エイリアス → メール → 組織名の順）。
 2. 失効エンドポイントを呼び出します（ベストエフォート。失敗は stderr に記録されますが、
-   中断はしません）。
+   中断はしません）。別の Rimo のサーバーでログインしたアカウントはログアウトせず、
+   何も送らずに `auth_error` で失敗します。
 3. OS の認証情報ストアからトークンを削除します。
 4. `config.yaml` からアカウントを削除します。アクティブだった場合は、アクティブ
    アカウントがクリアされます（自動昇格はありません）。
@@ -192,7 +197,7 @@ rimo auth switch <alias|email|org-name> [--org <org-name>]
 
 | フラグ | 説明 |
 |------|-------------|
-| `--org` | メールアドレスが複数の組織に登録されている場合に曖昧さを解消するための組織名。 |
+| `--org` | メールアドレスが複数の組織に登録されている場合に曖昧さを解消するための組織名。大文字・小文字と前後の空白は区別しません。それでもそのメールアドレスの複数の組織に一致する場合はエラーになり、それぞれのエイリアスを表示します。その場合はエイリアスで切り替えてください。 |
 
 **例**
 
@@ -278,7 +283,7 @@ rimo note list [--attended] [--team <id>] [--today] [--week]
 | `--since` | string | `""` | この日時以降に開催されたノートのみ（`YYYY-MM-DD` または RFC3339） |
 | `--until` | string | `""` | この日時より前に開催されたノートのみ（`YYYY-MM-DD` または RFC3339） |
 | `--updated-since` | string | `""` | この日時以降に更新されたノートのみ（`YYYY-MM-DD` または RFC3339） |
-| `--page-size` | int | `0` | ページサイズ（`0` の場合はサーバー側のデフォルトに従う） |
+| `--page-size` | int | `0` | ページサイズ（`0` の場合はサーバー側のデフォルトに従う。サーバーが返すのは最大 100 件）。負の値は終了コード 4 になります。 |
 | `--page-token` | string | `""` | 前回の呼び出しの `next_page_token` |
 
 **例**
@@ -326,56 +331,113 @@ rimo note list --team J9yyjDQLJWqhiSTH0sAT --updated-since 2026-06-08
 
 ### `rimo note get`
 
-単一のノートを取得します。デフォルトのではメタデータのみが JSON 形式で出力され、追加のフラグを指定することによって文字起こしや議事録コンテンツを取得することができます。
+単一のノートを取得します。デフォルトではメタデータのみが JSON 形式で出力されます。`--full` は
+文字起こしとメインのドキュメントをプレーンテキストで出力します。
+
+ノートの一部を読むには、それぞれのコマンドを使ってください:
+[`rimo note transcript get`](#rimo-note-transcript-get)、
+[`rimo note document list`](#rimo-note-document-list)、
+[`rimo note document get`](#rimo-note-document-get)、
+[`rimo note chat get`](#rimo-note-chat-get)。これまでこれを行っていた `note get` のフラグは
+[非推奨](#非推奨のフラグ)です。
 
 **構文**
 
 ```
-rimo note get <note_id> [flags]
+rimo note get <note_id|link> [flags]
 ```
+
+ノート ID の代わりに、アプリやメールからコピーした Rimo のリンクを渡すこともできます。
+
+| リンク | 例 |
+|------|---------|
+| ノートのリンク | `https://rimo.app/notes/<note_id>` |
+| 共有リンク | `https://rimo.app/shares/<token>` |
+| 以前の形式の共有リンク | `https://rimo.app/notes/<token>?shared=true` |
+
+共有リンクはまずリンク先のノートに変換され、そのノートをあなた自身の権限で読み取ります。リンクそのものが
+アクセス権を与えるわけではありません。存在しない、または無効になった共有リンクは `not_found`
+（終了コード 3）になります。それ以外の `http(s)` の URL（別の Rimo 環境のリンクや別のページのリンクなど）は、
+リクエストを送る前に `validation_error`（終了コード 4）で拒否され、受け付ける形式がメッセージに示されます。
+リンクのその他のクエリパラメータと `#` 以降は無視されます。以下のすべての
+モードでリンクを使えます。ノートの各部分を読むコマンド（`rimo note transcript get`・
+`rimo note document list`・`rimo note document get`・`rimo note chat get`）、`rimo note asset list`、
+`rimo note asset get` とノートメディアのコマンド（`rimo note frames`・`storyboard`・`clip`・
+`media-usage`）も同じリンクを受け付けます。`rimo note` のその他のコマンドはノート ID のみを受け付けます。
 
 **フラグ**
 
 | フラグ | 説明 |
 |------|-------------|
-| `--transcript` | 文字起こしを `Speaker: content` 形式のプレーンテキストで出力。 |
-| `--document` | メインのドキュメントを Markdown のプレーンテキストで出力。 |
-| `--full` | 文字起こしに続けてメインのドキュメントを出力。 |
-| `--meeting-chat` | ウェブ会議（Zoom / Meet）のチャットを `[HH:MM] sender: text` 形式のプレーンテキストで出力。 |
-| `--list-documents` | ノートに添付されたドキュメントを一覧表示（JSON）。 |
-| `--document-id <id>` | ID で指定したドキュメントの Markdown を出力。 |
-| `--timestamps` | `--transcript` / `--full` と併用し、文字起こしの各行に `[HH:MM:SS]` を付与。 |
+| `--full` | ノート全体をテキストで出力。短いヘッダー（タイトル、ノート ID、JST の開催日時と長さ、フォルダ ID、参加者、ID 付きのドキュメント一覧）、文字起こし、メインのドキュメントの順。添付ファイルはドキュメント内の配置位置に表示し、ドキュメントに配置されていない添付ファイルは最後の `## Attachments` に一覧で出力。 |
+| `--timestamps` | `--full` と併用し、文字起こしの各行に `[HH:MM:SS]` を付与。 |
 
 **注意点**
 
-- `--list-documents` / `--document-id` は `--transcript` / `--document` / `--full` と
-  併用できません。
-
-- `--meeting-chat` は単独の出力で、`--transcript` / `--document` / `--full` /
-  `--list-documents` / `--document-id` と併用できません。
-
-- `--timestamps` は `--transcript` / `--full` との併用が必須で、それ以外の組み合わせは
-  エラーになります。指定しない場合、文字起こしの出力はこれまでと変わりません。
+- `--timestamps` は `--full`（または非推奨の `--transcript`）との併用が必須で、それ以外の
+  組み合わせはエラーになります。指定しない場合、文字起こしの出力はこれまでと変わりません。
 
 - `--timestamps` が表示するのは**録音開始からの経過時間**です（`[00:00:11]` は開始 11 秒後）。
-  `--meeting-chat` の `[HH:MM]` はメッセージの送信時刻（実時刻）であり、意味が異なります。
 
-- 各フラグ（`--transcript`、`--document`、`--full`、`--meeting-chat`、`--document-id`）は stdout に 
-JSON ではなく、プレーンテキストを出力します。
+- `--full` は stdout に JSON ではなく、プレーンテキストを出力します。
+
+- `--full` はヘッダーに続けて `--- transcript ---` と `--- document: <title> (primary) ---` の
+  セクションを出力します（形式は [レスポンス](responses.md#full-note)）。本文を出力するのは
+  メインのドキュメントだけで、他のドキュメントは `rimo note document get <note_id> <document_id>`
+  で読み取ります。ドキュメント一覧は 1 日あたりの上限にカウントされない別のリクエストで取得し、
+  失敗した場合も `Documents:` の行を除いてノートを出力し、stderr に `warning:` の行を出力します。
+
+- `--fields` / `--excludes` は `--full` と併用できません（終了コード 4）。JSON が必要な場合は
+  `rimo note get <note_id>` または `rimo note transcript get <note_id> --format json` を使います。
+
+- `--full` では、ドキュメントに配置された添付ファイルをその位置に、アセット ID を指し要約をリンクの
+  タイトルにした形で表示します（ファイルは `[report.pdf](<asset_id> "<要約>")`、画像は
+  `![photo.png](<asset_id> "<要約>")`。要約がまだ無い場合はタイトルなし）。アセット ID はパスや URL
+  ではないため、`rimo note asset get <note_id> <asset_id>` で読み取ります。ドキュメントに配置されて
+  いない添付ファイル（他のドキュメントのもの、またはファイル名から 1 つの添付ファイルに特定できない
+  画像。画像はドキュメントに保存されたアセット ID で対応付けます。アセット ID を保存する前に保存された
+  ドキュメントの画像はファイル名しか記録していないため、同名の画像を推測で対応付けることはせず、
+  その場合はセクションの先頭に `>` の 1 行でその旨を出力します）は、末尾の
+  `## Attachments` に添付ファイルごとに `- <name> (<id>, <size>[, image])` の行と、要約がある場合は
+  次の行にその要約が続きます。添付ファイルのないノートにはこのセクションはありません。添付ファイルの
+  一覧を取得できなかった場合も、ノートはそのまま出力され、stderr に `warning:` の行が出力されます。
+- 内容を指定するフラグがない場合、メタデータの JSON の後に、ノートを読むコマンドを並べた `Next:` を
+  **stderr** に出力します（`rimo note get <note_id> --full`、`rimo note transcript get <note_id>`、
+  `rimo note document list <note_id>`）。リンクを渡した場合は、解決したノート ID を使います。stdout
+  は変わらず（JSON でも `--pretty` でも同じ）、コマンドが失敗した場合は何も出力しません。
 
 **例**
 
 ```bash
 rimo note get note_abc123                          # メタデータ JSON
-rimo note get note_abc123 --transcript             # プレーンテキストの文字起こし
-rimo note get note_abc123 --transcript --timestamps # [HH:MM:SS] 付きの文字起こし
-rimo note get note_abc123 --document               # 主ドキュメントの Markdown
-rimo note get note_abc123 --full                    # 文字起こし + ドキュメント
-rimo note get note_abc123 --meeting-chat           # Zoom/Meet チャットのプレーンテキスト
-rimo note get note_abc123 --list-documents         # ドキュメントの JSON 一覧
-rimo note get note_abc123 --document-id doc_xyz    # 特定ドキュメントの Markdown
+rimo note get note_abc123 --full                   # ヘッダー + 文字起こし + ドキュメント
+rimo note get note_abc123 --full --timestamps      # 文字起こしに [HH:MM:SS] を付与
 rimo note get note_abc123 --fields id,title        # JSON メタデータをフィルタ
+rimo note get 'https://rimo.app/shares/<token>' --full   # リンクで共有されたノート
 ```
+
+#### 非推奨のフラグ
+
+次のフラグは引き続き使え、出力もこれまでとまったく同じですが、`--help` には表示されず、今後の
+リリースで削除されます。使うと、代わりのコマンドを示す通知が stderr に 1 行出力されます。例:
+
+```
+Deprecated: "rimo note get --transcript" will be removed. Use "rimo note transcript get <note_id>".
+```
+
+| 非推奨のフラグ | 代わりに使うコマンド |
+|-----------------|-------------|
+| `--transcript`（`--timestamps` の有無を問わず） | [`rimo note transcript get <note_id>`](#rimo-note-transcript-get)（`--timestamps` も使えます） |
+| `--document` | [`rimo note document get <note_id>`](#rimo-note-document-get) |
+| `--document-id <document_id>` | [`rimo note document get <note_id> <document_id>`](#rimo-note-document-get) |
+| `--list-documents` | [`rimo note document list <note_id>`](#rimo-note-document-list)（本文を含めません） |
+| `--meeting-chat` | [`rimo note chat get <note_id>`](#rimo-note-chat-get) |
+| `--full` と一緒に指定した `--transcript` または `--document` | `rimo note get <note_id> --full`（`--full` がノート全体を出力するため、非推奨のフラグを外すだけです） |
+
+組み合わせのルールは変わりません。`--list-documents` / `--document-id` は `--transcript` /
+`--document` / `--full` と併用できず、`--list-documents` と `--document-id` は同時に指定できず、
+`--meeting-chat` はいずれとも併用できません。新しいコマンドも `rimo note get` と
+同じく、ノート ID のほかに Rimo のリンクを受け付けます。
 
 **出力 — デフォルト（stdout, JSON）**
 
@@ -401,7 +463,7 @@ rimo note get note_abc123 --fields id,title        # JSON メタデータをフ�
 
 フィールドの詳細: [Note](responses.md#note)。
 
-**出力 — `--list-documents`（stdout, JSON）**
+**出力 — `--list-documents`、非推奨（stdout, JSON）**
 
 ```json
 {
@@ -423,11 +485,11 @@ rimo note get note_abc123 --fields id,title        # JSON メタデータをフ�
 ```
 
 すべてのドキュメントの `export_markdown` が丸ごと含まれるため、レスポンスはノートの
-コンテンツ量に比例して大きくなります。ID とタイトルだけが必要なときは
-`--excludes export_markdown` を付けてください。フィールドの詳細:
+コンテンツ量に比例して大きくなります。ID とタイトルだけが必要なときは、本文を含めない
+`rimo note document list` を使ってください。フィールドの詳細:
 [Document](responses.md#document)。
 
-**出力 — コンテンツ系フラグ（stdout, プレーンテキスト）**
+**出力 — `--full` と非推奨のコンテンツ系フラグ（stdout, プレーンテキスト）**
 
 これらのフラグは JSON ではなくテキストを出力します。それぞれの正確な形式は
 [Note content](responses.md#note-content) を参照してください。
@@ -435,6 +497,343 @@ rimo note get note_abc123 --fields id,title        # JSON メタデータをフ�
 **エラー**
 
 エラーの JSON 形式と終了コードについては [出力とエラー](output-and-errors.md) を参照してください。
+
+---
+
+### `rimo note transcript get`
+
+ノートの文字起こしを、発話（セグメント）ごとに `Speaker: content` の1行として
+プレーンテキストで出力します。
+
+**構文**
+
+```
+rimo note transcript get <note_id|link> [--format text|json] [--timestamps[=clock]]
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+発話者名はノートの参加者から解決されます。発話者が不明なセグメントは本文のみを
+出力します。同じ発話者の連続したセグメントはまとめずに別々の行として出力し、
+空のセグメントは出力しません。文字起こしの無いノートでは何も出力しません。
+
+`rimo note get --full` と同じく、ノート内容の1日あたりの閲覧数の上限にカウントされます。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` はプレーンテキスト、`json` はレスポンスを JSON で出力する。JSON の場合、`--fields` / `--excludes` は各セグメントに適用されます。 |
+| `--timestamps` | string | — | テキスト出力の各行の先頭に `[HH:MM:SS]` を付ける。値なしの `--timestamps` は録音開始からの経過時間、`--timestamps=clock` は JST の時刻（ノートの開催日時 `held_at` ＋ 経過時間）。`=` を付けて指定します。 |
+
+**注意**
+
+- このコマンドでは `--pretty` は `--format text` と同じです。
+- 次の組み合わせは、リクエストを送る前にエラー（終了コード 4）になります:
+  `--format json` と `--pretty` または `--timestamps`（JSON には `start_time` と
+  `end_time` が既に含まれます）、テキスト出力での `--fields` / `--excludes`
+  （`--format json` を付けてください）。
+- `--timestamps=clock` は、ノートの開催日時（`held_at`）に経過時間を足した時刻を
+  表示します。開催日時は通常、録音を開始した時刻です。開催日時が変更されている
+  場合は、表示される時刻がその差の分だけずれます。開催日時の無いノートは、
+  文字起こしを読む前にエラー（終了コード 4）になります。その場合は
+  `--timestamps` を使ってください。
+
+**例**
+
+```bash
+rimo note transcript get note_abc123
+rimo note transcript get note_abc123 --timestamps
+rimo note transcript get note_abc123 --timestamps=clock
+rimo note transcript get note_abc123 --format json
+rimo note transcript get note_abc123 --format json --fields speaker_name,content
+```
+
+**出力（stdout、プレーンテキスト）**
+
+```
+山田: 本日はお集まりいただきありがとうございます。
+山田: まず価格改定について始めましょう。
+田中: はい、数字を用意しています。
+```
+
+`--timestamps` の場合:
+
+```
+[00:00:11] 山田: 本日はお集まりいただきありがとうございます。
+[00:00:15] 山田: まず価格改定について始めましょう。
+[00:00:22] 田中: はい、数字を用意しています。
+```
+
+`--timestamps=clock` の場合（10:00 JST に始まった会議）:
+
+```
+[10:00:11] 山田: 本日はお集まりいただきありがとうございます。
+[10:00:15] 山田: まず価格改定について始めましょう。
+[10:00:22] 田中: はい、数字を用意しています。
+```
+
+**出力（`--format json`）**
+
+```json
+{
+  "note_id": "note_abc123",
+  "segments": [
+    {
+      "start_time": 11690,
+      "end_time": 14800,
+      "speaker_uuid": "speaker-1",
+      "speaker_name": "山田",
+      "content": "本日はお集まりいただきありがとうございます。"
+    }
+  ]
+}
+```
+
+`start_time` と `end_time` は録音開始からのミリ秒です。話者が設定されていない場合は
+`speaker_uuid` が、話者に一致する参加者がいない場合は `speaker_name` が
+省略されます。文字起こしの無いノートでは `segments` は `[]` です。
+
+**エラー**
+
+ノートを閲覧できない場合は `403`、ノートが存在しない場合は `404`、
+1日あたりの上限に達した場合は `429` を返します。エラーは常に JSON です。
+形式と終了コードについては [出力とエラー](output-and-errors.md) を参照してください。
+
+---
+
+### `rimo note document list`
+
+ノートのドキュメント（議事録、翻訳、別のテンプレートで作ったドキュメント）の一覧を、
+本文を含めずに取得します。
+
+**構文**
+
+```
+rimo note document list <note_id|link>
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+閲覧できるドキュメントだけが表示されます。ノートの主な議事録は `primary: true` の
+ドキュメントです。本文（`export_markdown`）は含まれないため、ドキュメントが長くても
+出力は小さいままです。本文は [`rimo note document get`](#rimo-note-document-get) で
+取得できます。
+
+このコマンドは、ノート内容の1日あたりの閲覧数の上限にカウントされません。
+
+**注意**
+
+- `--pretty` で表形式になります。`--fields` / `--excludes` は各ドキュメントの
+  フィールドを選びます。
+- `--pretty` の表には `id`・`title`・`updated_at` が表示されます。どれが primary の
+  ドキュメントかを見るには `--fields id,title,primary` を付けます。
+- `rimo note get <note_id> --list-documents` は引き続き使え、すべての本文を含みますが、[非推奨](#非推奨のフラグ)です。
+- 一覧の後に、primary のドキュメント（primary がない場合は最初のドキュメント）を読む
+  `rimo note document get <note_id> <document_id>` を `Next:` として **stderr** に出力します。stdout
+  は変わらず、一覧が空の場合やコマンドが失敗した場合は何も出力しません。
+
+**例**
+
+```bash
+rimo note document list note_abc123
+rimo note document list note_abc123 --pretty
+rimo note document list note_abc123 --pretty --fields id,title,primary
+rimo note document list note_abc123 --fields id,title,primary
+```
+
+**出力（stdout, JSON）**
+
+```json
+{
+  "documents": [
+    {
+      "id": "v9HNqz6bntLRm9BBaBEM",
+      "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+      "title": "Weekly sync",
+      "primary": true,
+      "locale": "ja-JP",
+      "category": "agenda",
+      "template_mode": "minutes",
+      "created_at": "2026-05-12T08:30:00+09:00",
+      "updated_at": "2026-05-12T10:02:11+09:00"
+    }
+  ]
+}
+```
+
+値の無いフィールドは省略されます。閲覧できるドキュメントが無い場合、`documents` は
+`[]` です。フィールドの詳細: [Document](responses.md#document)。
+
+**エラー**
+
+ノートを閲覧できない場合は `403`、ノートが存在しない場合は `404` を返します。
+エラーは常に JSON です。形式と終了コードについては [出力とエラー](output-and-errors.md)
+を参照してください。
+
+---
+
+### `rimo note document get`
+
+ノートのドキュメントを1つ、Markdown で出力します。
+
+**構文**
+
+```
+rimo note document get <note_id|link> [document_id] [--format text|json]
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+`document_id` を省略すると、ノートの primary のドキュメント
+（[`rimo note document list`](#rimo-note-document-list) で `primary: true` のもの）を
+出力します。primary のドキュメントが無いノートは `not_found`（終了コード 3）になります。
+その場合は `rimo note document list` でドキュメントを選んでください。
+
+出力は `# <タイトル>`、空行、本文の順で、
+`rimo note get <note_id> --document-id <document_id>` と同じです。
+
+ノート内容の1日あたりの閲覧数の上限にカウントされます。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` はドキュメントを Markdown で、`json` はレスポンスを JSON で出力する。JSON の場合、`--fields` / `--excludes` はドキュメントに適用されます。 |
+
+**注意**
+
+- このコマンドでは `--pretty` は `--format text` と同じです。
+- 次の組み合わせは、リクエストを送る前にエラー（終了コード 4）になります:
+  `--format json` と `--pretty`、テキスト出力での `--fields` / `--excludes`
+  （`--format json` を付けてください）。
+
+**例**
+
+```bash
+rimo note document get note_abc123
+rimo note document get note_abc123 doc_xyz789
+rimo note document get note_abc123 doc_xyz789 --format json --fields id,title,export_markdown
+```
+
+**出力（stdout, プレーンテキスト）**
+
+```markdown
+# Weekly sync
+
+## Decisions
+
+- ...
+```
+
+**出力 — `--format json`（stdout, JSON）**
+
+```json
+{
+  "document": {
+    "id": "v9HNqz6bntLRm9BBaBEM",
+    "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+    "title": "Weekly sync",
+    "primary": true,
+    "locale": "ja-JP",
+    "category": "agenda",
+    "template_mode": "minutes",
+    "export_markdown": "## Decisions\n\n- ...",
+    "created_at": "2026-05-12T08:30:00+09:00",
+    "updated_at": "2026-05-12T10:02:11+09:00"
+  }
+}
+```
+
+値の無いフィールドは省略されます。フィールドの詳細: [Document](responses.md#document)。
+
+**エラー**
+
+ノートを閲覧できない場合は `403`、ノートまたはドキュメントが存在しない場合や
+そのドキュメントを閲覧できない場合は `404`、1日あたりの上限に達した場合は `429` を
+返します。エラーは常に JSON です。形式と終了コードについては
+[出力とエラー](output-and-errors.md) を参照してください。
+
+---
+
+### `rimo note chat get`
+
+ノートを録音したウェブ会議（Zoom / Google Meet）のチャットを出力します。
+
+**構文**
+
+```
+rimo note chat get <note_id|link> [--format text|json]
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+出力は各メッセージを古い順に `[HH:MM] sender: text` 形式で並べたもので、時刻はメッセージが
+送信された時刻（JST）です。`rimo note get <note_id> --meeting-chat` と同じです。
+`[HH:MM]` と `sender:` は取得できない場合に省略され、メッセージ中の改行は空白として出力されるため各メッセージは 1 行に収まり、
+本文の無いメッセージはスキップされます。
+会議のチャットが取得されていないノートでは何も出力せず、終了コード 0 で終わります。
+
+ノート内容の1日あたりの閲覧数の上限にカウントされます。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` はメッセージをプレーンテキストで、`json` はレスポンスを JSON で出力する。JSON の場合、`--fields` / `--excludes` は各メッセージに適用されます。 |
+
+**注意**
+
+- このコマンドでは `--pretty` は `--format text` と同じです。
+- 次の組み合わせは、リクエストを送る前にエラー（終了コード 4）になります:
+  `--format json` と `--pretty`、テキスト出力での `--fields` / `--excludes`
+  （`--format json` を付けてください）。
+
+**例**
+
+```bash
+rimo note chat get note_abc123
+rimo note chat get note_abc123 --format json
+rimo note chat get note_abc123 --format json --fields sender_name,text,sent_at
+```
+
+**出力（stdout, プレーンテキスト）**
+
+```
+[14:30] 山田 太郎: 資料を共有します
+[14:31] 佐藤 花子: ありがとうございます、見えています
+```
+
+**出力 — `--format json`（stdout, JSON）**
+
+```json
+{
+  "web_meeting_chat_messages": [
+    {
+      "id": "bot_abc123_1718000000000000_42",
+      "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+      "sender_name": "山田 太郎",
+      "is_host": true,
+      "platform": "zoom",
+      "text": "資料を共有します",
+      "sent_at": "2026-06-24T14:30:45.123456+09:00"
+    }
+  ]
+}
+```
+
+チャットが取得されていない場合、`web_meeting_chat_messages` は `[]` です。フィールドの詳細:
+[Meeting chat message](responses.md#meeting-chat-message)。
+
+**エラー**
+
+ノートを閲覧できない場合は `403`、ノートが存在しない場合は `404`、1日あたりの上限に
+達した場合は `429` を返します。エラーは常に JSON です。形式と終了コードについては
+[出力とエラー](output-and-errors.md) を参照してください。
 
 ---
 
@@ -458,9 +857,9 @@ rimo note search [query] [--mode=semantic|filter] [flags]
 | フラグ | 説明 |
 |------|-------------|
 | `--mode` | `semantic`（デフォルト）は意味でノートをランク付けし、`filter` はページネーション付きのキーワード／属性検索を行う。 |
-| `--limit` | `--mode=semantic` の最大結果数。 |
-| `--page` | `--mode=filter` のページ番号（1 始まり、デフォルト 1）。 |
-| `--per` | `--mode=filter` のページサイズ（デフォルト 10、最大 100）。 |
+| `--limit` | `--mode=semantic` の最大結果数（1 以上。省略時はサーバー側のデフォルト。サーバーが返すのは最大 20 件）。1 未満の値は終了コード 4 になります。 |
+| `--page` | `--mode=filter` のページ番号（1〜10000、デフォルト 1）。範囲外の値は終了コード 4 になります。 |
+| `--per` | `--mode=filter` のページサイズ（1〜100、デフォルト 10）。範囲外の値は終了コード 4 になります。 |
 | `--content-type` | `--mode=filter` を次のいずれかに限定: `all` `transcripts` `headings` `annotations` `title` `document`。 |
 | `--team` | `--mode=filter` 専用。1 つ以上のチームに絞り込む。繰り返しまたはカンマ区切り。チーム ID は `rimo team list` で取得。 |
 | `--participant` | `--mode=filter` 専用。指定した参加者ユーザー ID を含むノートに絞り込む。繰り返しまたはカンマ区切り。 |
@@ -544,9 +943,9 @@ Sources:
   - 3K72YiEy2dEius6xpTHy  Q3 planning offsite
 
 Fetch a note:
-  rimo note get wn9K36p46RKJKaktjDvA --document      # markdown
-  rimo note get wn9K36p46RKJKaktjDvA --transcript    # speaker: text
-  rimo note get wn9K36p46RKJKaktjDvA                 # metadata JSON
+  rimo note document get wn9K36p46RKJKaktjDvA    # markdown
+  rimo note transcript get wn9K36p46RKJKaktjDvA  # speaker: text
+  rimo note get wn9K36p46RKJKaktjDvA             # metadata JSON
 ```
 
 回答はモデルが生成するにつれてストリーミングされます。`Sources:` ブロックが正式な
@@ -576,6 +975,9 @@ rimo note ask "今週の議事録を要約して"
 録音を伴わない空のノートを作成します。編集用のドキュメントも同時に作成され、
 マークダウンを渡すとその初期コンテンツとして取り込まれます。
 
+`--media-file` を指定すると、代わりにローカルの音声・動画ファイルからノートを作成します。
+ファイルを Rimo にアップロードし、文字起こしして新しいノートにします。
+
 `notes:write` スコープを持つトークンが必要です。
 
 **構文**
@@ -593,10 +995,12 @@ rimo note create [markdown] [flags]
 
 | フラグ | 型 | デフォルト | 説明 |
 |------|------|---------|-------------|
-| `--title` | string | 自動 | ノートのタイトル（省略時は日時から自動生成） |
+| `--title` | string | 自動 | ノートのタイトル（省略時は日時から自動生成。`--media-file` ではファイル名） |
 | `--team` | string | `""` | 作成先のチーム ID（`rimo team list` で取得）。省略時は個人のノート |
-| `--locale` | string | ユーザー設定 | ノートの言語設定（例: `ja-JP`） |
+| `--locale` | string | ユーザー設定 | ノートの言語設定（例: `ja-JP`）。`--media-file` では文字起こしの言語 |
 | `--markdown-file` | string | `""` | 初期マークダウンをファイルから読み込む（`-` で標準入力） |
+| `--media-file` | string | `""` | このローカルの音声・動画ファイル（5 GB 以下）からノートを作成する（アップロードして文字起こし）。マークダウンとは併用不可 |
+| `--template` | string | `""` | 要約テンプレート（カスタムテンプレート）の ID。`--media-file` のときのみ |
 
 **例**
 
@@ -608,6 +1012,8 @@ rimo note create --markdown-file draft.md --team team_abc123
 cat draft.md | rimo note create --markdown-file - --title "ブログ下書き"
 rimo note create --title "ブログ下書き" --dry-run           # プレビュー（作成しない）
 rimo note create --title "ブログ下書き" --fields id         # 新しい ID のみ
+rimo note create --media-file standup.m4a                   # ローカルの録音を文字起こし
+rimo note create --media-file call.mp4 --team team_abc123 --locale en-US --title "キックオフ"
 ```
 
 **出力（stdout、JSON）**
@@ -626,10 +1032,26 @@ rimo note create --title "ブログ下書き" --fields id         # 新しい ID
 `--dry-run` を付けた場合は、プレースホルダーの例に `"dry_run": true` を加えたものが
 返ります。[ドライランの出力](responses.md#dry-run-output) を参照してください。
 
+`--media-file` の場合の出力は文字起こしの応答 `{"note": {...}}` です。要約は文字起こしの
+後に作られるため、ドキュメントはまだありません。コマンドは文字起こしが始まった時点で
+終了します。接続が切れてもアップロードは自動で再開し、文字起こしの依頼は 1 回だけ
+送ります。サーバーまたはネットワークのエラーの後は、再実行する前に `rimo note list` で
+ノートができていないか確認してください。
+
+表示するノートからは `source` と `participants` を除きます。同じノートでも
+`rimo note get` ではこれらのフィールドが返ります。
+
+`--media-file` で `--dry-run` を付けると、入力とアップロード URL のリクエストを API 仕様に
+照らして確認し、テキストのノートと同じく仕様のプレースホルダーの応答を表示します。
+メディアはアップロードせず、`/transcribe` も呼ばないため、表示されるのは実際の
+アップロード URL でも文字起こしの結果でもありません。
+
 **エラー**
 
 リクエストボディが不正、`locale` が非対応、無効化されたチャンネルへの作成は `400`、
-指定したチームへの参加権限がない場合は `403` を返します。エラーの JSON 形式と終了
+指定したチームへの参加権限がない場合は `403` を返します。`--media-file` では、アップロードが
+すでにノートに使われている場合に `409` を返します。ファイル・`--team`・`--locale` は
+アップロード前に確認します。エラーの JSON 形式と終了
 コードについては [出力とエラー](output-and-errors.md) を参照してください。
 
 ---
@@ -650,7 +1072,7 @@ rimo note append <note_id> <document_id> [markdown] [flags]
 マークダウンは必須で、位置引数か `--markdown-file`（`-` で標準入力）のどちらかで
 渡します（両方は指定できません）。複数行をそのまま渡す場合は bash/zsh の `$'…'`
 記法（`\n` が改行）を使います。ドキュメント ID は
-`rimo note get <note_id> --list-documents` で確認できます。
+`rimo note document list <note_id>` で確認できます。
 
 **フラグ**
 
@@ -693,6 +1115,469 @@ rimo note append note_abc123 doc_xyz789 "## メモ" --dry-run
 返します。エラーの JSON 形式と終了コードについては
 [出力とエラー](output-and-errors.md) を参照してください。
 
+### `rimo note asset list`
+
+ノートのドキュメントが参照している添付ファイル（アップロードされたファイルや、
+本文に埋め込まれた画像）の一覧を取得します。
+
+**構文**
+
+```
+rimo note asset list <note_id|link> [--document-id <document_id>]
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+既定ではノートのすべてのドキュメントにわたる添付ファイルを一覧表示します。
+`--document-id` を指定すると、特定のドキュメントに絞り込めます。ドキュメント ID は
+`rimo note document list <note_id>` で確認できます。
+
+各添付ファイルには、短い要約（`summary`）があるかどうかを示す `summary_status` が
+含まれます。`summary` は `summary_status` が `completed` のときに限り含まれます。
+
+| `summary_status` | 意味 |
+|------------------|------|
+| `none` | 現時点で要約が無く、解析がまだ始まっていないこともある（アップロード直後の添付ファイルは、`pending` や `processing` に変わる前にしばらく `none` になることがある）。解析対象外のファイル形式や、ファイルから読み取れる内容が無かった場合、ノートの解析済み画像が上限（200件）に達していて画像の解析がスキップされた場合も `none` |
+| `pending` | 解析待ち |
+| `processing` | 解析中 |
+| `completed` | 要約がある |
+| `failed` | 直近の解析が失敗した（自動で再試行される失敗もあるため、後で変わることがあります） |
+
+> 添付ファイルの解析は、現在一部の組織でのみ有効です。それ以外の組織では、すべての添付
+> ファイルが `none` になり、`rimo note asset get` は `Not analyzed` を表示します。
+
+解析結果の全体と抽出テキストは `rimo note asset get` で確認できます。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--document-id` | string | `""` | ノートの全ドキュメントではなく、このドキュメントの添付ファイルのみを一覧表示する |
+
+**例**
+
+```bash
+rimo note asset list note_abc123
+rimo note asset list note_abc123 --document-id doc_xyz789
+rimo note asset list note_abc123 --fields id,name
+rimo note asset list 'https://rimo.app/shares/<token>'   # リンクで共有されたノート
+```
+
+**出力（stdout、JSON）**
+
+```json
+{
+  "assets": [
+    {
+      "id": "b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d",
+      "name": "2026Q3_pricing.pptx",
+      "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "size_bytes": 4194304,
+      "uploaded_at": "2026-08-06T15:04:05Z",
+      "summary_status": "completed",
+      "summary": "2026年第3四半期のプラン別価格改定案と移行スケジュール。"
+    }
+  ]
+}
+```
+
+**出力（stdout、`--pretty`、100 桁）**
+
+```
+ID                                    NAME          SUMMARY STATUS  UPLOADED AT (JST)  MIME TYPE
+b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d  2026Q3_pric…  completed       2026-08-07 00:04   application/…
+
+1 asset
+```
+
+フィールドの詳細: [Asset](responses.md#asset)。
+
+**エラー**
+
+ノートへのアクセス権がない場合は `403`、ノートまたはドキュメントが見つからない場合は
+`404` を返します。エラーの JSON 形式と終了コードについては
+[出力とエラー](output-and-errors.md) を参照してください。
+
+### `rimo note asset get`
+
+添付ファイル1件の詳細、解析結果（要約など）、ファイルから抽出したテキストを
+Markdown で表示します。
+
+**構文**
+
+```
+rimo note asset get <note_id|link> <asset_id> [--json]
+```
+
+ノート ID の代わりに、[`rimo note get`](#rimo-note-get) と同じく Rimo のノートへのリンク（ノートのリンク、
+共有リンク、以前の形式の共有リンク）を渡すこともできます。エラーも同じです。
+
+添付ファイル ID は `rimo note asset list <note_id>` で確認できます。
+
+Markdown は、添付ファイルの詳細と解析状態を示すヘッダー、解析で得られた場合の
+`## Summary`、そして最後に保存されている抽出テキストをそのまま
+（`<!-- @loc page_from=… page_to=… -->` のページマーカーも含めて）出力する
+`## Content` で構成されます。
+
+結果が完全でない場合は、内容の前の注記でその旨を示します。
+
+| 状況 | 出力される注記 |
+|------|----------------|
+| 添付ファイルが解析されていない（添付ファイルの解析が使えるようになる前のアップロードなど） | `Not analyzed` — 要約・内容なし |
+| 解析待ち、または解析中 | `Analysis pending` / `Analysis in progress` — 時間をおいて再実行してください |
+| 解析対象外のファイル形式 | `Not supported` |
+| ノートの解析済み画像が上限（200件）に達していたため、画像の解析がスキップされた（解析状態は `skipped`、エラーコードは `image_limit_reached`） | `Not analyzed` — 要約・内容なし |
+| 解析に失敗した | エラーコード付きの `Analysis failed`。失敗前に抽出したテキストがあればそれも表示 |
+| ファイルの一部しか読み取れなかった | `Partial coverage` |
+| 画像やグラフが読み取られていない | ページ番号付きの `Unread visuals` |
+| テキストが 1 MiB を超える | `Truncated` — 先頭 1 MiB と全体のサイズを表示 |
+
+このコマンドは既にある解析結果を読むだけで、解析を開始・再実行することはありません。
+`rimo note get --full` と同じく、ノート内容の1日あたりの閲覧数の上限にカウントされます。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--json` | bool | `false` | Markdown ではなくレスポンスを JSON で出力する。`--fields` / `--excludes` / `--pretty` はトップレベルのキーに適用されます。 |
+
+**例**
+
+```bash
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d --json
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d --json --excludes content
+```
+
+**出力（stdout、Markdown）**
+
+```markdown
+# 2026Q3_pricing.pdf
+
+- ID: b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d
+- Type: application/pdf
+- Size: 205.9 KB
+- Uploaded: 2026-08-06T15:04:05Z
+- Analysis: completed
+- Coverage: text
+- Pages: 2
+- Vision applied: no
+- Document type: pricing proposal
+- Language: ja
+
+## Summary
+
+2026年第3四半期のプラン別価格改定案と移行スケジュール。
+
+## Content
+
+<!-- @loc page_from=1 page_to=1 -->
+## 第3四半期の価格
+...
+```
+
+`--json` の場合: `{asset, analysis, content, content_size_bytes, content_truncated}` —
+[AssetDetail](responses.md#assetdetail) を参照してください。
+
+**エラー**
+
+ノートを閲覧できない場合は `403`、ノートが存在しない場合や、
+`rimo note asset list` に表示されない添付ファイルの場合は `404`、1日あたりの上限に
+達した場合は `429` を返します。エラーは常に JSON です。形式と終了コードについては
+[出力とエラー](output-and-errors.md) を参照してください。
+
+### `rimo note asset upload`
+
+ローカルファイルをアップロードし、ノートのドキュメントに画像またはファイルとして
+挿入します。アセットレコードの作成、署名付き URL へのファイル本体のアップロード、
+挿入までを 1 ステップで行います。
+
+ノートの編集権限と `notes:write` スコープが必要です。
+
+**構文**
+
+```
+rimo note asset upload <note_id> <file> [flags]
+```
+
+`--document-id` を省略すると、ノートの既定のドキュメントに挿入されます（存在しない
+場合は作成されます）。`--document-id` を指定すると、その特定のドキュメントにのみ
+挿入されます — そのドキュメントはすでに存在している必要があり、既定のドキュメント
+へのフォールバックは行われません（ドキュメント ID は
+`rimo note document list <note_id>` で確認できます）。
+
+`--section-title` を指定しない場合、`--position` はドキュメントの先頭または末尾を
+指します。`--section-title` を指定すると、その見出しのセクションに対する位置に
+なります: `start` は見出しの直後、`end`（既定）は配下の小見出しを含むセクションの
+末尾です。一致する見出しがない場合は 404 で失敗し、ドキュメントは変更されません。
+
+見出しのテキストは大文字・小文字を区別して完全一致で比較されます（`Backend` と
+`backend` は別の見出しです）。前後の空白と先頭の `#` は無視されます。
+
+同じテキストの見出しが複数ある場合は、最初の見出しを基準に配置されます。アップロードは
+成功し（終了コード 0、標準出力の JSON も変わりません）、標準エラー出力に次の警告が
+表示されます:
+
+```text
+warning: Multiple headings named "Backend" were found. The attachment was placed relative to the first matching heading.
+```
+
+MIME タイプは常にファイル拡張子から自動検出され、上書き用のフラグはありません。
+対応形式: 画像（`.jpg`、`.jpeg`、`.png`、`.webp`）、PDF（`.pdf`）、Office
+文書（`.doc`、`.docx`、`.xls`、`.xlsx`、`.ppt`、`.pptx`）。それ以外の拡張子、
+または拡張子のないファイルは、リクエストを送る前に拒否されます。
+
+最大ファイルサイズ: 画像は 10MB、それ以外のファイルは 100MB です。上限を超える
+ファイルはリクエストを送る前にローカルで拒否されます。最終的な判定はバックエンド
+側の同じ上限が担います。
+
+挿入用のフラグも同様に、アセットを作成する前に確認されます。挿入時に拒否される値で
+アップロード済みのファイルが残ることはありません: `--alt`、`--width`、`--height`、
+`--section-title` は表の範囲内、空でない `--position` は `start` か `end` である
+必要があり、指定した `--section-title` は前後の空白と先頭の `#` を除いた後に
+テキストが残る必要があります（ドキュメント全体に対して配置する場合はフラグを
+省略します）。指定した `--document-id` は空白、`.`、`..` にできません（既定の
+ドキュメントに挿入する場合はフラグを省略します）。いずれも `validation_error`
+（終了コード 4）で終了します。
+
+**フラグ**
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--document-id` | string | 送信しない | ノートの既定のドキュメントではなく、このドキュメントに挿入する |
+| `--name` | string | ファイルのベース名 | アセット名 |
+| `--alt` | string | 送信しない | 画像の代替テキスト、1000 文字以内（省略時はバックエンドがアセット名をデフォルトとして使用） |
+| `--width` | int | 送信しない | 画像の幅（ピクセル、1〜10000） |
+| `--height` | int | 送信しない | 画像の高さ（ピクセル、1〜10000） |
+| `--position` | string | `end` | 挿入位置: `start` または `end` |
+| `--section-title` | string | 送信しない | 挿入先のセクションの見出しテキスト（大文字・小文字を区別した完全一致、1000 文字以内） |
+
+**例**
+
+```bash
+rimo note asset upload note_abc123 pricing.pptx
+rimo note asset upload note_abc123 diagram.png --document-id doc_xyz789
+rimo note asset upload note_abc123 report.pdf --position start
+rimo note asset upload note_abc123 spec.pdf --section-title "Architecture" --position start
+rimo note asset upload note_abc123 photo.jpg --alt "チーム写真" --width 1200 --height 800
+rimo note asset upload note_abc123 pricing.pptx --dry-run   # create-asset リクエストのみプレビュー
+```
+
+**出力（stdout、JSON）**
+
+```json
+{
+  "asset": { "id": "b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d", "name": "pricing.pptx", "...": "..." },
+  "document": { "id": "doc_xyz789", "primary": true, "...": "..." }
+}
+```
+
+フィールドの詳細: [Asset](responses.md#asset) と [Document](responses.md#document)。
+`--dry-run` は create-asset ステップのみをシミュレートします — アップロードと挿入
+ステップには実際のレスポンスから得られる署名付き URL とアセット ID が必要なため、
+クライアント側でシミュレートすることはできません。プレースホルダーの例に
+`"dry_run": true` を加えたものが返ります。[ドライランの出力](responses.md#dry-run-output)
+を参照してください。
+
+**エラー**
+
+サポート対象外のファイル形式、ファイルサイズの上限超過、上記で拒否される挿入用
+フラグの値の場合は `validation_error`（終了コード 4、リクエストは送信されません）。
+バックエンドからは、拒否される値（255 文字を超える `--name` など）の場合は `400`
+（同じく終了コード 4）、編集権限がない場合や組織でファイルアップロードが無効化されている
+場合は `403`、ノートが見つからない場合や `--document-id` がそのノートに属さない
+（またはアクセスできない）場合は `404`、ノートまたはドキュメントがロックされて
+いる場合は `409` を返します。
+エラーの JSON 形式と終了コードについては [出力とエラー](output-and-errors.md) を
+参照してください。
+
+---
+
+### ノートメディア: `rimo note frames`・`storyboard`・`clip`・`media-usage`
+
+ノートの動画を（あなたや AI エージェントが）見るための 4 つのコマンドです。指定した
+時刻の正確なフレーム、区間のストーリーボード画像、動画・音声の短いクリップを取得し、
+その利用枠を確認できます。いずれも読み取り専用です。
+
+**利用できる組織。** ノートメディアはすべての組織で使えます。組織の管理者（他の組織の
+ノートなら、その組織の管理者）が無効にしている場合は、これらのコマンドはすべて
+`feature_disabled`（HTTP `403`、終了コード 2）で失敗します。再試行しても結果は
+変わりません。
+
+**時刻の指定。** 時刻は動画の先頭からのミリ秒（小数可。例: `754321.5`）、または
+`HH:MM:SS(.fff)` / `MM:SS(.fff)`（例: `00:12:34.3215`）で指定します。書いたとおりの
+値が丸めずに送られ、時刻 `t` に対して返るのは `t` の時点で画面に表示されているフレーム
+（表示時刻が `t` 以下の最後のフレーム）です。
+
+**利用枠。** 1 つのノートは 1 日 1 回、メディアの上限「1 日 20 ノート」
+（`media_notes_per_day`）に数えられます。この枠は `frames`・`storyboard`・`clip` で
+共通で、ノート内容の読み取りの 1 日の上限とは別です。フレーム数とクリップの時間には
+ノートごとの 1 日の枠があり（同じフレームや区間の再取得はこれらの枠を消費しません）、
+メディアのリクエストは 1 分あたり 20 回・1 日あたり 300 回までです。上限に達すると
+`rate_limit_exceeded`（終了コード 1）で失敗し、`details` に `limit_scope`・`limit`・
+`used`・`reset_at` が入ります。利用枠のカウンターで `limit: 0` は「上限なし」を
+意味します — その枠の対象外であり、枠を使い切ったわけではありません。事前に
+`rimo note media-usage` で確認してください。
+
+**ノートのリンク。** 4 つのコマンドはいずれも、ノート ID の代わりに [`rimo note get`](#rimo-note-get)
+と同じく Rimo のノートへのリンク（ノートのリンク、共有リンク、以前の形式の共有リンク）を受け付けます。
+エラーも同じです。ファイル名と出力には常にノート ID を使い、共有リンクのトークンは使いません。
+
+4 つのコマンドはいずれも `--dry-run` を受け付けません（終了コード 4）。
+
+#### `rimo note frames`
+
+指定した時刻に表示されている動画のフレームを JPEG ファイルとして保存します。
+
+```
+rimo note frames <note_id|link> --at <time> [--at <time>...] [--offset-frames N] [--width 512|768|1280] [--output-dir DIR]
+```
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--at` | 時刻 | — | フレームの時刻。最大 10 回まで繰り返し指定できます。必須。 |
+| `--offset-frames` | int | `0` | 選んだ各フレームからこのフレーム数だけずらします（`-300`〜`300`、負の値は前方向）。シーンを 1 フレームずつ確認するときに使います。 |
+| `--width` | int | `768` | 画像の幅（px）: `512`・`768`・`1280`。動画より大きくはなりません。 |
+| `--output-dir` | string | `.` | JPEG ファイルの保存先ディレクトリ（なければ作成）。 |
+
+各フレームは `<note_id>_<フレーム時刻>ms.jpg` として保存されます。stdout には、各
+フレームの画像を保存先のパス（`file`）に置き換えたレスポンスが出力され、フレーム自身の
+時刻（`frame_pts_ms`）、前後のフレームの時刻、その前後の文字起こし、呼び出し後の利用枠が
+含まれます。`--fields` / `--excludes` は各フレームに適用されます。
+
+```bash
+rimo note frames note_abc123 --at 00:12:34.3215 --at 754400
+rimo note frames note_abc123 --at 12:34 --offset-frames 1 --output-dir frames
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "frames": [
+    {
+      "requested_ms": 754321.5,
+      "offset_frames": 0,
+      "frame_pts_ms": 754300,
+      "prev_frame_pts_ms": 754266.7,
+      "next_frame_pts_ms": 754333.3,
+      "width": 768,
+      "height": 432,
+      "mime_type": "image/jpeg",
+      "file": "note_abc123_754300ms.jpg",
+      "transcript": [{ "start_ms": 752000, "end_ms": 756000, "speaker": "Yamada", "text": "新しい価格のスライドです。" }]
+    }
+  ],
+  "usage": { "frames": { "used": 1, "limit": 60, "resets_at": "2026-12-12T00:00:00Z" } }
+}
+```
+
+#### `rimo note storyboard`
+
+区間内の等間隔の正確なフレームを格子状に並べた 1 枚の JPEG を保存します。画面で何が
+起きているかを安く見渡し、その後 `rimo note frames` で正確な瞬間を取得する、という
+使い方を想定しています。
+
+```
+rimo note storyboard <note_id|link> --from <time> --to <time> [--count N] [--cell-width 256|320|384] [-o FILE]
+```
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--from` | 時刻 | — | 区間の開始。必須。 |
+| `--to` | 時刻 | — | 区間の終了（この時刻を含む）。`--from` から 120 秒以内。必須。 |
+| `--count` | int | `9` | コマ数（`2`〜`16`）。各コマはノートごとのフレーム枠を 1 つ消費します。 |
+| `--cell-width` | int | `320` | 各コマの幅（px）: `256`・`320`・`384`。 |
+| `-o`, `--output` | string | `<note_id>_storyboard_<from>-<to>ms.jpg` | JPEG の保存先ファイル。 |
+
+stdout には画像を保存先のパス（`file`）に置き換えたレスポンスが出力されます。`cells` は
+各コマの時刻と画像内の位置、`transcript` は区間の発話です。`--fields` / `--excludes` は
+各コマに適用されます。
+
+```bash
+rimo note storyboard note_abc123 --from 10:00 --to 11:30
+rimo note storyboard note_abc123 --from 600000 --to 690000 --count 16 -o board.jpg
+```
+
+#### `rimo note clip`
+
+ノートの録画から 1 つ以上の区間を切り出し、時刻順につないで 1 つの mp4（映像）または
+m4a（音声のみ）にします。切り出しは正確です。重なる区間や隣接する区間は結合され、結合後の
+合計は 120 秒までです。
+
+```
+rimo note clip <note_id|link> --range FROM-TO [--range FROM-TO...] [--format video|audio] [-o FILE]
+```
+
+| フラグ | 型 | デフォルト | 説明 |
+|------|------|---------|-------------|
+| `--range` | `FROM-TO` | — | 切り出す区間（両端とも時刻）。最大 10 回まで繰り返し指定できます。必須。 |
+| `--format` | string | `video` | `video`（mp4）または `audio`（m4a）。 |
+| `-o`, `--output` | string | — | クリップをこのファイルにもダウンロードします。 |
+
+stdout には 15 分間有効なダウンロード URL（`clip.url`）と、正規化後の区間が出力されます。
+`-o` を指定すると、クリップをそのファイルにも保存し、パスを `clip.file` に追加します。
+ダウンロードに失敗した場合も JSON は出力され、エラーが `clip.download_error` に入り、
+stderr に警告が出て終了コードは 1 になります — `clip.expires_at` までに `clip.url` から
+ダウンロードしてください。同じ区間を再度指定すると、作成済みのファイルが返ります。
+AI モデルは動画を視聴できないため、画面の内容を見るには `storyboard` か `frames` を
+使ってください。
+
+```bash
+rimo note clip note_abc123 --range 10:00-10:30 --range 754321.5-760000 -o clip.mp4
+rimo note clip note_abc123 --range 00:05:00-00:06:00 --format audio -o clip.m4a
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "clip": {
+    "url": "https://storage.googleapis.com/...",
+    "expires_at": "2026-12-11T10:15:00Z",
+    "ranges": [{ "from_ms": 600000, "to_ms": 630000 }],
+    "duration_ms": 30000,
+    "format": "video",
+    "mime_type": "video/mp4",
+    "file": "clip.mp4"
+  },
+  "usage": { "clip_ms": { "used": 30000, "limit": 600000, "resets_at": "2026-12-12T00:00:00Z" } }
+}
+```
+
+#### `rimo note media-usage`
+
+ノートに動画があるか、その長さ、これまでの呼び出し後のメディアの利用枠を表示します。
+このコマンドはどの枠も消費しません。
+
+```
+rimo note media-usage <note_id|link>
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "has_video": true,
+  "duration_ms": 1200000,
+  "usage": {
+    "frames": { "used": 3, "limit": 60, "resets_at": "2026-12-12T00:00:00Z" },
+    "clip_ms": { "used": 0, "limit": 600000, "resets_at": "2026-12-12T00:00:00Z" },
+    "requests_per_minute": { "used": 1, "limit": 20 },
+    "requests_per_day": { "used": 4, "limit": 300, "resets_at": "2026-12-12T00:00:00Z" },
+    "media_notes_per_day": { "used": 1, "limit": 20, "resets_at": "2026-12-12T00:00:00Z" }
+  }
+}
+```
+
+**エラー（4 つのコマンド共通）**
+
+組織（またはノートの組織）でノートメディアが無効にされている場合は
+`feature_disabled`（`403`、終了コード 2）。
+ノートを閲覧できない場合は `403`、ノートが存在しない場合は `404`、利用枠の上限に
+達した場合は `429` `rate_limit_exceeded`（終了コード 1）、メディア処理に時間が
+かかりすぎた場合は `504` を返します（同じリクエストではなく、時刻の数を減らす・区間を
+短くする・`--count` を小さくするなどしてから再試行してください）。エラーは常に JSON です —
+[出力とエラー](output-and-errors.md) を参照してください。
+
 ---
 
 ## チーム
@@ -712,7 +1597,7 @@ rimo team list [--page-size <int>] [--page-token <string>] [--include-organizati
 
 | フラグ | 型 | デフォルト | 説明 |
 |------|------|---------|-------------|
-| `--page-size` | int | `0` | ページサイズ（`0` の場合はサーバー側のデフォルト（現在 20）に従う） |
+| `--page-size` | int | `0` | ページサイズ（`0` の場合はサーバー側のデフォルト（現在 20）に従う。サーバーが使うのは最大 1000 件）。負の値は終了コード 4 になります。 |
 | `--page-token` | string | `""` | 前回の呼び出しの `next_page_token` から取得したカーソル |
 | `--include-organization` | bool | `false` | 組織自身のフォルダも返す（下記参照） |
 
@@ -805,7 +1690,7 @@ rimo mcp
 
 インストール済みバイナリを最新リリースへアップグレードします。
 
-`rimo upgrade` は常に**最新**リリースをインストールします — 古いバージョンへの固定（ピン留め）やダウングレードを行うフラグはありません。リリースアーカイブは HTTPS でダウンロードされ、実行中のバイナリを置き換える前にリリースの `checksums.txt` でチェックサムが検証されます。ログインは不要です。
+`rimo upgrade` は**最新**リリースが実行中のバージョンより新しいときにインストールします — 古いバージョンへの固定（ピン留め）やダウングレードを行うフラグはありません。リリースアーカイブは HTTPS でダウンロードされ、実行中のバイナリを置き換える前にリリースの `checksums.txt` でチェックサムが検証されます。ログインは不要です。
 
 **構文**
 
@@ -826,9 +1711,16 @@ rimo upgrade [--check] [--use-sudo]
 
 ```
 Already on the latest version (v1.0.0).
+Already on v1.1.0, which is newer than the latest release (v1.0.0). Nothing to install.
 Update available: v1.0.0 → v1.1.0. Run: rimo upgrade
 Upgraded rimo from v1.0.0 → v1.1.0.
 ```
+
+インストールするのは新しいリリースだけです。最新リリースが実行中のバージョンより古い
+場合（リリースが取り下げられたときなど）は何もインストールしません。特定のリリースを
+インストールするには、[手動インストール](installation.md#手動インストール) の手順に従ってください。
+最新リリースのタグが完全なバージョン（`v1.2.3`。`-rc.1` のようなプレリリース部分は可）で
+ない場合は、エラーで終了し何もインストールしません。
 
 進捗メッセージは **stderr** に出力されるため、stdout をキャプチャするスクリプトには
 最終的なステータス行のみが表示されます。

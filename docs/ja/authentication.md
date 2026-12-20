@@ -33,6 +33,8 @@ rimo auth login --no-browser
 3. そのコードをターミナルに貼り付けます。
 4. トークンは上記と同じように保存されます。
 
+SSH 経由、ディスプレイのない Linux、Docker 内では、`rimo auth login` は自動的にこのフローを使います。
+
 ## APIキー認証（CI/CD）
 
 非対話的な利用では、`RIMO_API_KEY` 環境変数に Rimo の Web アプリで作成した個人用 APIキーを設定します。ブラウザログインは不要です:
@@ -66,7 +68,7 @@ rimo auth logout                  # アクティブなアカウントを削除�
 1. `RIMO_API_KEY` 環境変数 — 個人用 APIキー（`rimo_pat_…`）。そのまま使用されます。[個人用 APIキー](personal-api-keys.md) を参照。
 2. `--account <alias>` フラグ → 設定の検索 → 保存された認証情報。
 3. 設定の `active_account` → 保存された認証情報。
-4. いずれも解決できない場合、コマンドは認証エラーで終了し、
+4. いずれも解決できない場合、コマンドは認証エラー（コード `auth_error`、終了コード 2）で終了し、
    *「Run `rimo auth login`」* というメッセージを表示します。
 
 ## 認証情報の保存場所
