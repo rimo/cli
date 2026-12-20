@@ -37,6 +37,8 @@ rimo auth login --no-browser
 3. Paste the code back into your terminal.
 4. Tokens are stored as above.
 
+Over SSH, on Linux without a display, and inside Docker, `rimo auth login` uses this flow automatically.
+
 ## API key authentication (CI/CD)
 
 For non-interactive use, set the `RIMO_API_KEY` environment variable to a
@@ -76,8 +78,8 @@ When a command needs credentials, `rimo` resolves them in this order:
    as-is. See [Personal API keys](personal-api-keys.md).
 2. `--account <alias>` flag → config lookup → stored credentials.
 3. `active_account` from config → stored credentials.
-4. If none resolve, the command exits with an authentication error and the
-   message *"Run `rimo auth login`"*.
+4. If none resolve, the command exits with an authentication error (code
+   `auth_error`, exit code 2) and the message *"Run `rimo auth login`"*.
 
 ## Where credentials live
 

@@ -20,7 +20,7 @@ Rimo は、サイドバーに個別のページがあるツール以外でも使
 
 - [Claude で Rimo を使う](rimo-in-claude.md) — ブラウザの **claude.ai** と **Claude デスクトップアプリ**
 - [ChatGPT で Rimo を使う](rimo-in-chatgpt.md) — ChatGPT（Codex エージェントを含む）
-- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini Spark のカスタムアプリとして追加する
+- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini のカスタムアプリとして追加する
 - [Microsoft Copilot で Rimo を使う](rimo-in-microsoft.md) — DCR で Copilot Studio エージェントに接続する
 - [コーディングツールで使う](setup-guide.md) — 自分のマシンの Claude Code、Codex CLI、Cursor、Claude Desktop
 

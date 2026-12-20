@@ -17,8 +17,10 @@
 
 - `rimo version` と `rimo upgrade`
 - `rimo note ask`（ストリーミングされる回答）
-- `--transcript`、`--document`、`--full`、`--meeting-chat`、`--document-id` を
-  指定した `rimo note get`
+- `rimo note get --full`、および非推奨のコンテンツ系フラグ（`--transcript`、`--document`、
+  `--meeting-chat`、`--document-id`）
+- `rimo note transcript get`、`rimo note document get`、`rimo note chat get`
+  （`--format json` を指定しない場合）
 
 これらの場合でも、**エラーは常に JSON** なので、失敗は機械可読のままです。
 
@@ -39,7 +41,7 @@ rimo note list --pretty
 ```
 
 ```
-ID                    TITLE                            HELD AT           DURATION  STATE
+ID                    TITLE                            HELD AT (JST)     DURATION  STATE
 J9yyjDQLJWqhiSTH0sAT  週次定例 プロダクトチーム        2026-09-05 14:30  58m       ASR_DONE
 aK2mLp0QQzXcVbNm1234  Rimo CLI design review — outpu…  2026-09-04 10:00  1h 05m    ASR_DONE
 
@@ -59,6 +61,10 @@ Next page: --page-token next-page-2
 
 - **ID と日時は決して省略しません。** `rimo note get` に貼り戻せない ID では
   意味がないため、代わりに長いタイトル側が幅を譲ります。
+- **タイムスタンプはすべて JST（UTC+9）で表示します。** JSON のオフセットに
+  かかわらず変換し、列見出しやラベルにその旨を示します（`HELD AT (JST)`、
+  `Created at (JST)`）。`--since`、`--until`、`--today`、`--week` も日付を JST で
+  解釈するため、ノートが指定した範囲外の日付として表示されることはありません。
 - **幅が足りなくなったら、列ごと落とします**（重要度の低い順）。すべての列を
   「…」だらけになるまで削ることはしません。ターミナルを広げて再実行すれば
   より多くの列が表示されます。
@@ -111,6 +117,16 @@ rimo note list --fields compact
 rimo note list --fields id,title,created_at
 ```
 
+レコードによっては存在しないフィールドもあるため、見つからない名前があってもエラーには
+なりません。指定した名前が**どれも**レスポンスに含まれていない場合は、レコードが持つ
+フィールドの一覧を `warning:` として標準エラーに表示します。標準出力と終了コードは
+変わりません。
+
+フィールド名に使えるのは英字・数字・アンダースコアだけです。それ以外の文字を含む場合、
+コマンドは Rimo にリクエストを送る前に使い方のエラー（`validation_error`、終了コード 4）で
+失敗します。`rimo version` のようにプレーンテキストを出力するコマンドも同様で、
+値を無視するのはヘルプの表示だけです。
+
 ### `--excludes`
 
 出力から削除するフィールド名をカンマ区切りで指定します。`--fields` の後に
@@ -125,8 +141,9 @@ rimo note list --excludes transcript,document_markdown
 
 ## ドライラン
 
-書き込み系コマンドに `--dry-run` を付けるとリクエストは送信されず、レスポンス形状の
-プレースホルダーの例に `"dry_run": true` を加えたものが返ります。
+`note create` と `note append` に `--dry-run` を付けると、リクエストを送信せず、レスポンス形状のプレースホルダーの例に
+`"dry_run": true` を加えたものを返します。
+
 [ドライランの出力](responses.md#dry-run-output) を参照してください。
 
 ## 終了コード
@@ -134,23 +151,66 @@ rimo note list --excludes transcript,document_markdown
 | コード | 意味 |
 |------|---------|
 | 0 | 成功 |
-| 1 | エラー |
+| 1 | 一般的なエラー — 競合（`409`）、レート制限、サーバーエラー（`5xx`）、ネットワークエラーを含む |
+| 2 | 未認証、または権限がない（`401`、`403`）— ログインするか、必要なスコープを持つトークンを使ってください |
+| 3 | 見つからない（`404`） |
+| 4 | コマンドまたは入力が誤っている — 不明なコマンドやフラグ、引数の誤り、組み合わせられないフラグ、API が不正なリクエストとして拒否した場合（`400`） |
 
-終了コードは成功か失敗かを判断する信頼できるシグナルです。出力をパースするのではなく、
-スクリプトでは終了コードを確認してください。
+成功か失敗かは 0 か 0 以外かで判断するのが確実です。スクリプトでは出力をパースするのではなく、
+終了コードを確認してください。0 以外の値は失敗の種類を表します。具体的な理由はエラー JSON の
+`code` を見てください。
 
 ## エラー形式
 
-エラーは JSON として stdout に出力され、終了コード 1 で終了します:
+エラーは JSON として stdout に出力され、上記のいずれかの終了コードで終了します:
 
 ```json
 {
-  "code": "error",
+  "code": "validation_error",
   "message": "unknown flag: --bogus"
 }
 ```
 
 | フィールド | 説明 |
 |-------|-------------|
-| `code` | 機械可読のエラーコード。現状は常に `error`。 |
-| `message` | 失敗内容を表す人間向けメッセージ（検証メッセージや API ステータスなど）。 |
+| `code` | 機械可読のエラーコード。分岐には `message` ではなくこちらを使ってください。下記参照。 |
+| `message` | 失敗内容を表す人間向けメッセージ。API からのエラーは `API error <HTTP ステータス>:` で始まります。 |
+| `details` | 任意。失敗についての構造化された情報で、形は `code` によって異なります。ない場合は省略されます。 |
+
+### エラーコード
+
+API がエラーを返したとき、API 自身がエラー種別を返していれば `code` はその値になります
+（例: 組織の管理者が機能を無効にしているときの `feature_disabled`）。返していなければ HTTP
+ステータスから決まります:
+
+| `code` | 発生する場面 | 終了コード |
+|--------|------|------|
+| `validation_error` | コマンドラインの誤り（不明なフラグ、引数の数の誤り、組み合わせられないフラグ、不正な値、空・空白のみ・`.`・`..` の ID や `/` を含む ID、読み込めない入力ファイル）、または API が不正なリクエストとして拒否した場合（`400`、`422`） | 4 |
+| `unknown_command` | コマンド名の打ち間違い。近いコマンドがあれば `details.suggestion` にその名前が入ります | 4 |
+| `auth_error` | 使える認証情報がない（未ログイン、セッション切れ、形式が不正な `RIMO_API_KEY`、指定したアカウントが保存されていない）、または API が認証情報を拒否した場合（`401`） | 2 |
+| `permission_denied` | API がリクエストを拒否した場合（`403`）。トークンのスコープが足りないときは `details.required_scopes` に必要なスコープが入ります | 2 |
+| `feature_disabled` | 組織（またはノートの組織）の管理者がその機能を無効にしている場合（`403`）。例: ノートメディア（`rimo note frames`・`storyboard`・`clip`・`media-usage`）。有効に戻せるのはその組織の管理者だけです。再実行しても結果は変わりません | 2 |
+| `not_found` | リソースが存在しないか、参照できない場合（`404`） | 3 |
+| `conflict` | リクエストがリソースの現在の状態と競合する場合（`409`）。例: ノートがロックされている | 1 |
+| `rate_limit_exceeded` | ノート内容の取得（内容を取得するフラグ付きの `rimo note get`）が 1 日の上限に達した場合、またはノートメディアの利用枠の上限に達した場合（`429`）。`message` に書かれた時刻（00:00 UTC）にリセットされ、それまでは再実行しても失敗します。ノートメディアでは `details` に `limit_scope`・`limit`・`used`・`reset_at` が入ります | 1 |
+| `rate_limited` | リクエストが多すぎる場合（`429`）で、API が独自のエラー種別を返さないとき | 1 |
+| `server_error` | API 側の失敗（`5xx`）。時間をおいて再実行すると成功することがあります | 1 |
+| `api_error` | その他の HTTP エラーステータス | 1 |
+| `network_error` | API に到達できない、または応答がない場合（接続、DNS、TLS、タイムアウト） | 1 |
+| `error` | その他の失敗（CLI が読み取れない応答など） | 1 |
+
+API のエラー種別の終了コードは、その HTTP ステータスに従います。`feature_disabled`（`403`）は
+2 で終了し、`rate_limit_exceeded`（`429`）は 1 で終了します。API の拡張に伴って新しいエラー
+種別が増えることがあるため、知らない `code` は終了コードで扱ってください。
+
+コマンドに必要なスコープを持たないトークンの場合:
+
+```json
+{
+  "code": "permission_denied",
+  "details": {
+    "required_scopes": ["notes:read"]
+  },
+  "message": "API error 403: insufficient_scope (requires notes:read)"
+}
+```

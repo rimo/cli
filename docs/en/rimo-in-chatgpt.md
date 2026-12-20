@@ -162,6 +162,6 @@ Rimo only ever shows ChatGPT what **you** can see in Rimo.
 ## See also
 
 - [Rimo in Claude](rimo-in-claude.md) — the same thing for Claude
-- [Rimo in Gemini](rimo-in-gemini.md) — the same thing for Gemini Spark
+- [Rimo in Gemini](rimo-in-gemini.md) — the same thing for Gemini
 - [Rimo in Microsoft Copilot](rimo-in-microsoft.md) — connect through a Copilot Studio agent using DCR
 - [Authentication](authentication.md) — how Rimo sign-in and accounts work

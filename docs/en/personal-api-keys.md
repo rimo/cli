@@ -112,9 +112,9 @@ If a key is no longer needed — or you suspect it has leaked — deactivate it:
 
 As an organization administrator you decide **whether** members can create keys, **how many** each may have, and you can **oversee and shut off** any key in the organization.
 
-Open **Settings → CLI API key management** (`rimo.app/settings/api-key-policy`). This page is visible to administrators only.
+Open **Settings → CLI / MCP integration** and choose the **API key settings** tab (`rimo.app/settings/api-key-policy`). This page is visible to administrators only.
 
-![The CLI API key management page: the allow-members toggle, the per-user limit, and usage totals](../images/admin-policy.png)
+![The API key settings tab of the CLI / MCP integration page: the allow-members toggle, the per-user limit, and usage totals](../images/admin-policy.png)
 
 ### Allow members to create keys
 
@@ -125,10 +125,11 @@ The feature is **off by default**.
 
 ### Limit how many keys each member can have
 
-Set **Maximum number per user (default value is 0)**.
+Set **Maximum keys per user**.
 
-- **0** uses the platform default.
-- Any other whole number caps how many keys a single member may hold. When a member hits the limit, they're told to deactivate an unused key or ask you to raise the cap.
+- Until your organization sets its own value, the platform default applies, and the field shows it with a **Default** badge.
+- Enter a whole number of 1 or more and press **Save** (or Enter) to cap how many keys a single member may hold at a time (deactivated keys don't count). When a member hits the limit, they're told to deactivate an unused key or ask you to raise the cap.
+- **Reset to default** returns your organization's own value to the platform default.
 
 ### Monitor and deactivate any key
 

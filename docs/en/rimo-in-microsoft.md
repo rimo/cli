@@ -44,7 +44,7 @@ Skip this section if you already have an agent — go to [Add Rimo MCP to your a
 3. Select the name at the top and type the agent's name (for example, `Rimo`). In **Instructions**, describe how it should behave — see [Recommended agent instructions](#recommended-agent-instructions) below.
 4. Copilot Studio configures the agent for **Microsoft Entra ID** authentication automatically. Leave it on.
 
-> **Copilot Credits from the start.** **New agent** creates an agent on the **Microsoft Copilot** harness, shown in the **Agent harness** column of the **Agents** list. It uses Copilot Credits while you build and test it, so the environment needs credits before you start — see [Choose your Microsoft plan](#choose-your-microsoft-plan).
+> **Copilot Credits from the start.** **New agent** creates an agent on the **Microsoft Copilot** harness, shown in the **Agent harness** column of the **Agents** list (in some tenants the column is **Powered by** and shows **GitHub Copilot**). It uses Copilot Credits while you build and test it, so the environment needs credits before you start — see [Choose your Microsoft plan](#choose-your-microsoft-plan).
 
 See [Create and edit agents](https://learn.microsoft.com/en-us/microsoft-copilot-studio/authoring-first-bot) for the full walkthrough.
 
@@ -158,7 +158,15 @@ The agent this guide builds runs on the **Microsoft Copilot** harness. It uses C
 
 Without credits, building, testing, and chatting stop with *"You need credits to continue"*.
 
-> **Most users have Microsoft 365 Copilot licenses?** Open the **▾** next to **New agent** and choose **Agent** marked **Standard** instead. Copilot Studio labels a standard agent: *"It doesn't use Copilot Credits for users with a Microsoft 365 Copilot license."* Users without that license still use the environment's credits. Add Rimo with **Tools → Add a tool → Add new MCP** and the same server details; for per-user sign-in, open the Rimo tool → **Additional details** → **Credentials to use: End user credentials**. The screens in this guide show the default agent.
+### Standard agent for Microsoft 365 Copilot users
+
+If most users have Microsoft 365 Copilot licenses, build a **Standard** agent instead. Copilot Studio labels it: *"It doesn't use Copilot Credits for users with a Microsoft 365 Copilot license."* Users without that license still use the environment's credits. An existing agent can't be switched to Standard — create a new one. The screens in the rest of this guide show the default agent; a Standard agent differs in these steps:
+
+1. Open the **▾** next to **New agent**, choose **Agent** marked **Standard**, enter a name, and select **Create**.
+2. Go to **Tools → Add a tool → Add new MCP**, enter the server details from [Add Rimo MCP to your agent](#add-rimo-mcp-to-your-agent), create the connection, and select **Add**.
+3. Open the Rimo tool → **Additional details** and keep **Credentials to use** as **End user credentials**.
+4. Select **Publish**, then go to **Channels → Microsoft 365 and Microsoft Teams → Add channel**. Share the agent from **Availability options**, and share the Rimo connector as in [Share the Rimo connector with your organization](#share-the-rimo-connector-with-your-organization). Adding Rimo to a new agent creates a new connector, so share that one even if you already shared another Rimo connector.
+5. End users see *"Let's get you connected first"* on their first question. They select **Open connection manager → Connect → Create new connection → Create**, allow access on the Rimo page, select **Submit**, and then select **Retry** in the chat.
 
 ### Licenses for the maker
 
@@ -167,7 +175,7 @@ Without credits, building, testing, and chatting stop with *"You need credits to
 | **Copilot Studio trial** | No — test panel only |
 | **Microsoft 365 Copilot** license | Yes |
 | Free **Copilot Studio User License**, with a Copilot Credit pack in the tenant | Yes |
-| **Copilot Studio authors** security group, with pay-as-you-go | Yes |
+| Member of the security group assigned to the **Copilot Studio pay-as-you-go users** tenant setting | Yes |
 | **Copilot Studio Teams plan** | **Not covered by this guide.** The Teams plan lacks Power Platform connectors, while Copilot Studio MCP access relies on them |
 
 Users of a published agent don't need a Copilot Studio license; they need access to the channel, such as Teams.
@@ -197,7 +205,7 @@ You need a publish-capable plan. A trial stops at the previous test step.
 
    ![The Add a channel dialog with Teams + Microsoft 365 marked](../images/assets/microsoft-add-channel.png)
 
-2. Under **Availability**, leave **Microsoft Copilot and Microsoft Teams** selected so the agent works in Microsoft 365 Copilot as well as Teams, then select **Add channel**.
+2. Under **Availability**, leave **Microsoft Copilot and Microsoft Teams** selected so the agent works in Microsoft 365 Copilot as well as Teams, then select **Add channel**. This setting can't be changed after publishing.
 
    ![The Availability tab with Microsoft Copilot and Microsoft Teams selected](../images/assets/microsoft-publish-channel.png)
 
@@ -215,15 +223,15 @@ This step is easy to miss and end users **cannot connect without it**.
 
 Adding the Rimo tool creates a **custom connector** in your Power Platform environment, owned by the maker. By default no one else can use it, so end users hit *"Connector information unavailable"* and cannot create their Rimo connection. Share the connector once:
 
-1. Open [Power Apps](https://make.powerapps.com/), select the environment that contains your agent, and go to **Custom connectors** in the left menu.
+1. Open the [Custom connectors page in Power Apps](https://make.powerapps.com/customconnectors) and check at the top right that the environment is the one that contains your agent. From the Power Apps home page, the same page is under **More → Discover all → Custom connectors**.
 
    ![The Power Apps Custom connectors list with the Rimo connector](../images/assets/microsoft-custom-connectors.png)
 
-2. Open the Rimo connector, go to the **Share** tab, and grant access to your organization — **Share with org**, or add a security group that contains everyone who will use the agent.
+2. Open the Rimo connector, go to the **Share** tab, and grant access to your organization — **Share with org**, or add a security group that contains everyone who will use the agent. Then select **Save**.
 
    ![The Rimo custom connector Share tab with Share with org marked](../images/assets/microsoft-connector-share.png)
 
-Leave the existing **Power Virtual Agents Service** entry in place — it's added automatically by the system and is required; don't remove it.
+If the **Share** tab lists **Power Virtual Agents Service**, leave it in place — the system adds it automatically and requires it.
 
 ---
 
@@ -400,6 +408,6 @@ Rimo only ever shows the agent what the signed-in user can see in the Rimo organ
 
 - [Rimo in Claude](rimo-in-claude.md) — connect Rimo to Claude
 - [Rimo in ChatGPT](rimo-in-chatgpt.md) — connect Rimo to ChatGPT
-- [Rimo in Gemini](rimo-in-gemini.md) — connect Rimo to Gemini Spark
+- [Rimo in Gemini](rimo-in-gemini.md) — connect Rimo to Gemini
 - [What you can do with MCP](mcp.md) — available Rimo tools and examples
 - [Authentication](authentication.md) — how Rimo sign-in and accounts work

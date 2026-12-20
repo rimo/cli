@@ -40,11 +40,11 @@ Rimo は **ユーザーごとの認証** を使います。各ユーザーは、
 すでにエージェントをお持ちの場合はこのセクションを飛ばして、[エージェントに Rimo MCP を追加する](#add-rimo-mcp-to-your-agent) に進んでください。
 
 1. [Microsoft Copilot Studio](https://copilotstudio.microsoft.com/) にサインインし、使いたい環境を選びます。
-2. 左メニューの **エージェント（Agents）** を開き、**新しいエージェント（New agent）** を選びます。Copilot Studio が名前のない下書きを作成し、**ビルド（Build）** ビューで開きます。
+2. 左メニューの **エージェント（Agents）** を開き、**新しいエージェント（New agent）** を選びます。Copilot Studio が名前のない下書きを作成し、**作成（Build）** ビューで開きます。
 3. 上部の名前を選んでエージェント名を入力します（例: `Rimo`）。**指示（Instructions）** に動作を記述します — 下記の [推奨するエージェントの指示](#recommended-agent-instructions) を参照してください。
 4. Copilot Studio はエージェントを **Microsoft Entra ID** 認証用に自動で構成します。オンのままにしてください。
 
-> **作成時から Copilot クレジットを使います。** **新しいエージェント（New agent）** で作成したエージェントは **Microsoft Copilot ハーネス** で動作します（**エージェント（Agents）** 一覧の **Agent harness** 列に表示されます）。作成中やテスト中も Copilot クレジットを使うため、作成を始める前に環境にクレジットが必要です — [Microsoft のプランを選ぶ](#choose-your-microsoft-plan) を参照してください。
+> **作成時から Copilot クレジットを使います。** **新しいエージェント（New agent）** で作成したエージェントは **Microsoft Copilot ハーネス** で動作します（**エージェント（Agents）** 一覧の **Agent harness** 列に表示されます。テナントによっては **Powered by** 列に **GitHub Copilot** と表示されます）。作成中やテスト中も Copilot クレジットを使うため、作成を始める前に環境にクレジットが必要です — [Microsoft のプランを選ぶ](#choose-your-microsoft-plan) を参照してください。
 
 詳しい手順は [エージェントの作成と編集](https://learn.microsoft.com/ja-jp/microsoft-copilot-studio/authoring-first-bot) を参照してください。
 
@@ -70,11 +70,11 @@ Rimo は **ユーザーごとの認証** を使います。各ユーザーは、
 
 ## エージェントに Rimo MCP を追加する
 
-以下のセットアップは、エージェント作成者がエージェントの **ビルド（Build）** ビューで一度だけ行います。
+以下のセットアップは、エージェント作成者がエージェントの **作成（Build）** ビューで一度だけ行います。
 
 1. 右側のパネルで **ツール（Tools）** の横の **＋** を選びます。**ツールの追加（Add a tool）** ダイアログが開きます。
 
-   ![エージェントのビルドビュー。右側パネルの「ツール（Tools）」をマークした状態](../images/assets/ja/microsoft-open-tools.png)
+   ![エージェントの作成ビュー。右側パネルの「ツール（Tools）」をマークした状態](../images/assets/ja/microsoft-open-tools.png)
 
 2. ダイアログで右上の **＋ 追加（Add）** を選び、**モデル コンテキスト プロトコル (MCP)** を選択します。
 
@@ -166,7 +166,15 @@ Rimo ツールが、各従業員をエージェント作成者ではなく **本
 
 クレジットがないと、作成・テスト・チャットが *「継続するにはクレジットが必要です（You need credits to continue）」* で止まります。
 
-> **ほとんどのユーザーが Microsoft 365 Copilot ライセンスを持っている場合は?** **新しいエージェント（New agent）** の横の **▾** を開き、**Standard** と表示された **Agent** を選んでください。Copilot Studio は標準エージェントに *「It doesn't use Copilot Credits for users with a Microsoft 365 Copilot license.（Microsoft 365 Copilot ライセンスを持つユーザーには Copilot クレジットを使いません）」* と表示します。このライセンスを持たないユーザーは、引き続き環境のクレジットを使います。Rimo は **Tools → Add a tool → Add new MCP** から同じサーバー情報で追加します。ユーザーごとのサインインにするには、Rimo ツールを開き **Additional details** → **Credentials to use: End user credentials** を選びます。このガイドの画面は既定のエージェントのものです。
+### Microsoft 365 Copilot ユーザー向けの標準エージェント
+
+ほとんどのユーザーが Microsoft 365 Copilot ライセンスを持っている場合は、代わりに **Standard**（標準）エージェントを作成してください。Copilot Studio は標準エージェントに *「It doesn't use Copilot Credits for users with a Microsoft 365 Copilot license.（Microsoft 365 Copilot ライセンスを持つユーザーには Copilot クレジットを使いません）」* と表示します。このライセンスを持たないユーザーは、引き続き環境のクレジットを使います。既存のエージェントを標準エージェントに切り替えることはできないため、新しく作成してください。このガイドのほかの画面は既定のエージェントのものです。標準エージェントでは次の手順が異なります。
+
+1. **新しいエージェント（New agent）** の横の **▾** を開き、**Standard** と表示された **Agent** を選び、名前を入力して **Create** を選びます。
+2. **Tools → Add a tool → Add new MCP** を開き、[エージェントに Rimo MCP を追加する](#add-rimo-mcp-to-your-agent) と同じサーバー情報を入力し、接続を作成して **Add** を選びます。
+3. Rimo ツールを開き、**Additional details** で **Credentials to use** が **End user credentials** のままになっていることを確認します。
+4. **Publish** を選び、**Channels → Microsoft 365 and Microsoft Teams → Add channel** を選びます。エージェントは **Availability options** から共有し、Rimo コネクタは [Rimo コネクタを組織と共有する](#share-the-rimo-connector-with-your-organization) のとおりに共有します。新しいエージェントに Rimo を追加すると新しいコネクタが作成されるため、別の Rimo コネクタを共有済みの場合も、新しい方を共有してください。
+5. エンドユーザーには最初の質問で *「Let's get you connected first」* と表示されます。**Open connection manager → Connect → Create new connection → Create** を選び、Rimo のページでアクセスを許可し、**Submit** を選んでから、チャットで **Retry** を選びます。
 
 ### エージェント作成者のライセンス
 
@@ -175,7 +183,7 @@ Rimo ツールが、各従業員をエージェント作成者ではなく **本
 | **Copilot Studio 試用版** | 不可 — テストパネルのみ |
 | **Microsoft 365 Copilot** ライセンス | 可 |
 | 無料の **Copilot Studio ユーザー ライセンス**（テナントに Copilot クレジット パックが必要） | 可 |
-| **Copilot Studio 作成者** のセキュリティ グループ（従量課金を利用） | 可 |
+| テナント設定 **Copilot Studio の従量課金ユーザー（Copilot Studio pay-as-you-go users）** に割り当てたセキュリティ グループのメンバー | 可 |
 | **Copilot Studio Teams プラン** | **本ガイドの対象外。** Teams プランには Power Platform コネクタがありませんが、Copilot Studio の MCP アクセスはそれに依存します |
 
 公開後のエージェントの利用者に Copilot Studio ライセンスは不要です。ただし Teams などのチャネルへのアクセスは必要です。
@@ -205,7 +213,7 @@ Rimo ツールが、各従業員をエージェント作成者ではなく **本
 
    ![「Add a channel」ダイアログ。「Teams + Microsoft 365」をマークした状態](../images/assets/microsoft-add-channel.png)
 
-2. **利用可能な場所（Availability）** で、エージェントを Teams だけでなく Microsoft 365 Copilot でも動かすため **Microsoft Copilot and Microsoft Teams** を選択したままにし、**チャネルを追加（Add channel）** を選びます。
+2. **利用可能な場所（Availability）** で、エージェントを Teams だけでなく Microsoft 365 Copilot でも動かすため **Microsoft Copilot and Microsoft Teams** を選択したままにし、**チャネルを追加（Add channel）** を選びます。この設定は公開後に変更できません。
 
    ![「Availability」タブ。「Microsoft Copilot and Microsoft Teams」を選択した状態](../images/assets/microsoft-publish-channel.png)
 
@@ -224,7 +232,7 @@ Rimo ツールが、各従業員をエージェント作成者ではなく **本
 
 Rimo ツールを追加すると、Power Platform 環境にエージェント作成者が所有する **カスタムコネクタ** が作成されます。既定では他の人は使えないため、エンドユーザーは *「Connector information unavailable（コネクタ情報を利用できません）」* となり、自分の Rimo 接続を作成できません。コネクタを一度共有しておきます。
 
-1. [Power Apps](https://make.powerapps.com/) を開き、エージェントがある環境を選び、左メニューの **カスタム コネクタ（Custom connectors）** に移動します。
+1. [Power Apps の「カスタム コネクタ」ページ](https://make.powerapps.com/customconnectors) を開き、右上の環境がエージェントのある環境になっていることを確認します。Power Apps のホームからは、**詳細（More）→ Discover all → カスタム コネクタ（Custom connectors）** で同じページを開けます。
 
    ![Power Apps の「カスタム コネクタ」一覧。Rimo コネクタが表示された状態](../images/assets/ja/microsoft-custom-connectors.png)
 
@@ -232,7 +240,7 @@ Rimo ツールを追加すると、Power Platform 環境にエージェント作
 
    ![Rimo カスタムコネクタの「共有」タブ。「組織と共有」をマークした状態](../images/assets/ja/microsoft-connector-share.png)
 
-既存の **Power Virtual Agents Service** の項目はそのまま残してください — これはシステムが自動で追加する必須の項目です。削除しないでください。
+**共有（Share）** タブに **Power Virtual Agents Service** が表示されている場合は、そのまま残してください — システムが自動で追加する必須の項目です。
 
 ---
 
@@ -409,6 +417,6 @@ Rimo は、サインイン中のユーザーが、承認した Rimo 組織の中
 
 - [Claude で Rimo を使う](rimo-in-claude.md) — Rimo を Claude につなぐ
 - [ChatGPT で Rimo を使う](rimo-in-chatgpt.md) — Rimo を ChatGPT につなぐ
-- [Gemini で Rimo を使う](rimo-in-gemini.md) — Rimo を Gemini Spark につなぐ
+- [Gemini で Rimo を使う](rimo-in-gemini.md) — Rimo を Gemini につなぐ
 - [MCP でできること](mcp.md) — 利用できる Rimo のツールと例
 - [認証](authentication.md) — Rimo のサインインとアカウントの仕組み

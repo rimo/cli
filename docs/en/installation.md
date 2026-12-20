@@ -121,7 +121,8 @@ rimo upgrade           # upgrade to the latest release
 rimo upgrade --check   # report whether a newer version exists, without installing
 ```
 
-Alternatively, re-run the install script — it always fetches the latest release:
+Alternatively, re-run the install script. It installs the release currently offered as stable,
+which can be behind the newest release on GitHub:
 
 ```bash
 # Linux / macOS

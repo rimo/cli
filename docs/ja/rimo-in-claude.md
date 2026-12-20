@@ -169,6 +169,6 @@ Rimo は、**あなた自身が Rimo で閲覧権限があるもの** しか Cla
 ## 関連ページ
 
 - [ChatGPT で Rimo を使う](rimo-in-chatgpt.md) — ChatGPT 向けの同じ手順
-- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini Spark 向けの同じ手順
+- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini 向けの同じ手順
 - [Microsoft Copilot で Rimo を使う](rimo-in-microsoft.md) — DCR で Copilot Studio エージェントに接続する
 - [認証](authentication.md) — Rimo のサインインとアカウントの仕組み

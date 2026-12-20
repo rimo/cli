@@ -20,7 +20,7 @@ These are in the sidebar directly, not in the list above:
 
 - [Rimo in Claude](rimo-in-claude.md) — **claude.ai** in the browser and the **Claude desktop app**
 - [Rimo in ChatGPT](rimo-in-chatgpt.md) — ChatGPT, including the Codex agent
-- [Rimo in Gemini](rimo-in-gemini.md) — as a custom app for Gemini Spark
+- [Rimo in Gemini](rimo-in-gemini.md) — as a custom app for Gemini
 - [Rimo in Microsoft Copilot](rimo-in-microsoft.md) — through a Copilot Studio agent using DCR
 - [Rimo in Coding Tools](setup-guide.md) — Claude Code, Codex CLI, Cursor, Claude Desktop on your own machine
 

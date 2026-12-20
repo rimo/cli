@@ -9,8 +9,10 @@ Complete reference for every `rimo` command. For installation see
 **Output contract.** All commands print JSON to stdout by default; add `--pretty`
 for a human-readable table. A few
 human-facing commands print plain text on success (errors are always JSON):
-`rimo version`, `rimo upgrade`, `rimo note ask`, and `rimo note get` with
-`--transcript` / `--document` / `--full` / `--meeting-chat` / `--document-id`.
+`rimo version`, `rimo upgrade`, `rimo note ask`, `rimo note get --full` (and
+its deprecated content flags), `rimo note transcript get`, `rimo note document get` and `rimo note chat get`
+(unless `--format json` is given), and `rimo note asset get` (Markdown unless
+`--json` is given).
 
 The examples below show the shape of each response. For every field with its
 type, description, and whether it is always present, see the
@@ -60,6 +62,8 @@ For machines without a usable browser:
    shows a short code.
 3. Paste the code back into the terminal at the prompt.
 4. Stores tokens and registers the alias as above.
+
+Over SSH, on Linux without a display, and inside Docker, `rimo auth login` uses this flow automatically.
 
 **Flags**
 
@@ -112,7 +116,8 @@ one with `--account`.
 
 1. Resolves the input to an exact alias (alias, then email, then org name).
 2. Calls the revoke endpoint (best-effort — failures are logged to stderr
-   but do not abort).
+   but do not abort). An account logged in on another Rimo server is not
+   logged out: the command fails with `auth_error` and sends nothing.
 3. Deletes the token from your OS credential store.
 4. Removes the account from `config.yaml`. If it was active, the active account is
    cleared (no auto-promotion).
@@ -192,7 +197,7 @@ Also available as `rimo auth use`.
 
 | Flag | Description |
 |------|-------------|
-| `--org` | Org name to disambiguate when an email is registered under multiple orgs. |
+| `--org` | Org name to disambiguate when an email is registered under multiple orgs. Compared ignoring case and surrounding spaces; if it still matches more than one of the email's orgs, the command fails and lists their aliases — switch by alias instead. |
 
 **Examples**
 
@@ -282,7 +287,7 @@ All modes are paginated via `--page-size` and `--page-token`.
 | `--since` | string | `""` | Only notes held on or after this date (`YYYY-MM-DD` or RFC3339) |
 | `--until` | string | `""` | Only notes held before this date (`YYYY-MM-DD` or RFC3339) |
 | `--updated-since` | string | `""` | Only notes updated on or after this date (`YYYY-MM-DD` or RFC3339) |
-| `--page-size` | int | `0` | Page size (`0` lets the server pick the default) |
+| `--page-size` | int | `0` | Page size (`0` lets the server pick the default; the server returns at most 100). A negative value exits 4. |
 | `--page-token` | string | `""` | Cursor from a previous call's `next_page_token` |
 
 **Examples**
@@ -330,55 +335,127 @@ for those. Field reference: [Note](responses.md#note).
 
 ### `rimo note get`
 
-Get a single note. By default, only metadata is output as JSON. Additional flags
-let you retrieve the transcript or document content.
+Get a single note. By default, only metadata is output as JSON. `--full` prints
+the transcript and the primary document as plain text.
+
+To read one part of a note, use its own command:
+[`rimo note transcript get`](#rimo-note-transcript-get),
+[`rimo note document list`](#rimo-note-document-list),
+[`rimo note document get`](#rimo-note-document-get) and
+[`rimo note chat get`](#rimo-note-chat-get). The `note get` flags that used to
+do this are [deprecated](#deprecated-flags).
 
 **Syntax**
 
 ```
-rimo note get <note_id> [flags]
+rimo note get <note_id|link> [flags]
 ```
+
+Instead of the note ID you can pass a Rimo link to the note, as copied from the
+app or an email:
+
+| Link | Example |
+|------|---------|
+| Note link | `https://rimo.app/notes/<note_id>` |
+| Share link | `https://rimo.app/shares/<token>` |
+| Older share link | `https://rimo.app/notes/<token>?shared=true` |
+
+A share link is first resolved to its note, and the note is then read with your
+own permissions: the link does not give you access by itself. A share link that
+does not exist or has been disabled fails with `not_found` (exit code 3). Any
+other `http(s)` URL, such as a link from another Rimo environment or to another
+page, is refused before any request with `validation_error` (exit code 4) and a
+message listing the accepted forms. Other query parameters and the `#` part of
+the link are ignored. Every mode below
+accepts a link. The commands that read a note's parts
+(`rimo note transcript get`, `rimo note document list`,
+`rimo note document get`, `rimo note chat get`), `rimo note asset list`,
+`rimo note asset get` and the note media commands (`rimo note frames`,
+`storyboard`, `clip`, `media-usage`) accept the same links; the other
+`rimo note` commands take the note ID only.
 
 **Flags**
 
 | Flag | Description |
 |------|-------------|
-| `--transcript` | Print the transcript as plain text in `Speaker: content` form. |
-| `--document` | Print the primary document as markdown plain text. |
-| `--full` | Print transcript followed by the primary document. |
-| `--meeting-chat` | Print the web meeting chat (Zoom/Meet) as plain text in `[HH:MM] sender: text` form. |
-| `--list-documents` | List documents attached to the note (JSON). |
-| `--document-id <id>` | Print a specific document's markdown by ID. |
-| `--timestamps` | With `--transcript` or `--full`, prefix each transcript line with `[HH:MM:SS]`. |
+| `--full` | Print the whole note as text: a short header (title, note ID, held-at time and duration in JST, folder ID, participants, and the documents with their IDs), then the transcript, then the primary document, with each attachment shown where the document places it. Attachments it does not place are listed in a final `## Attachments` section. |
+| `--timestamps` | With `--full`, prefix each transcript line with `[HH:MM:SS]`. |
 
 **Notes**
 
-- `--list-documents` / `--document-id` cannot be combined with `--transcript` /
-  `--document` / `--full`.
-- `--list-documents` and `--document-id` are mutually exclusive.
-- `--meeting-chat` is its own output and cannot be combined with `--transcript` /
-  `--document` / `--full` / `--list-documents` / `--document-id`.
-- `--timestamps` requires `--transcript` or `--full`; any other combination is
-  rejected. Without it, transcript output is unchanged.
+- `--timestamps` requires `--full` (or the deprecated `--transcript`); any other
+  combination is rejected. Without it, transcript output is unchanged.
 - `--timestamps` shows time **elapsed from the start of the recording**, so
-  `[00:00:11]` is 11 seconds in. This differs from `--meeting-chat`, whose
-  `[HH:MM]` is the message's wall-clock time.
-- The content flags (`--transcript`, `--document`, `--full`, `--meeting-chat`,
-  `--document-id`) print plain text to stdout, not JSON.
+  `[00:00:11]` is 11 seconds in.
+- `--full` prints plain text to stdout, not JSON.
+- `--full` starts with a header, then a `--- transcript ---` section and a
+  `--- document: <title> (primary) ---` section (layout in
+  [Responses](responses.md#full-note)). Only the primary document's body is
+  included; read the others with `rimo note document get <note_id> <document_id>`.
+  The document list comes from a separate request that does not count toward the
+  daily limit; if it fails, the note is still printed without the `Documents:`
+  line and a `warning:` line goes to stderr.
+- `--fields` / `--excludes` cannot be combined with `--full` (exit 4): use
+  `rimo note get <note_id>` or `rimo note transcript get <note_id> --format json`
+  for JSON.
+- In `--full`, an attachment the document places is shown where it stands,
+  pointed at its asset ID with its summary as the link title:
+  `[report.pdf](<asset_id> "<summary>")` for a file and
+  `![photo.png](<asset_id> "<summary>")` for an image (no title while there is
+  no summary). The asset ID is not a path or URL: read the attachment with
+  `rimo note asset get <note_id> <asset_id>`. An image is matched by the asset
+  ID the document saves with it. In a document saved before images kept their
+  asset ID, an image records only its file name, so it is linked only when that
+  name identifies exactly one attachment; the CLI never guesses between
+  same-name images. Attachments
+  it does not place (those of other documents, and images it cannot identify)
+  are listed in a final `## Attachments` section: one
+  `- <name> (<id>, <size>[, image])` line per attachment, with its summary on
+  the next line when it has one. When images in the document could not be
+  identified, a `>` line at the top of the section says so. A
+  note without attachments has no such section. If the attachments cannot
+  be listed, the note is still printed and a `warning:` line goes to stderr.
+- Without a content flag, the metadata JSON is followed by a `Next:` block on
+  **stderr** with the commands that read the note:
+  `rimo note get <note_id> --full`, `rimo note transcript get <note_id>` and
+  `rimo note document list <note_id>`. For a link, they use the note ID it
+  resolves to. stdout is unchanged (JSON or `--pretty`), and nothing is
+  printed when the command fails.
 
 **Examples**
 
 ```bash
 rimo note get note_abc123                          # metadata JSON
-rimo note get note_abc123 --transcript             # plain-text transcript
-rimo note get note_abc123 --transcript --timestamps # transcript with [HH:MM:SS]
-rimo note get note_abc123 --document               # primary document markdown
-rimo note get note_abc123 --full                    # transcript + document
-rimo note get note_abc123 --meeting-chat           # plain-text Zoom/Meet chat
-rimo note get note_abc123 --list-documents         # JSON list of documents
-rimo note get note_abc123 --document-id doc_xyz    # specific document markdown
+rimo note get note_abc123 --full                   # header + transcript + document
+rimo note get note_abc123 --full --timestamps      # with [HH:MM:SS] on the transcript
 rimo note get note_abc123 --fields id,title        # filter the JSON metadata
+rimo note get 'https://rimo.app/shares/<token>' --full   # a note shared with you by link
 ```
+
+#### Deprecated flags
+
+These flags still work and print exactly what they printed before, but they are
+hidden from `--help` and will be removed in a later release. Each one writes one
+notice to stderr naming its replacement, for example:
+
+```
+Deprecated: "rimo note get --transcript" will be removed. Use "rimo note transcript get <note_id>".
+```
+
+| Deprecated flag | Use instead |
+|-----------------|-------------|
+| `--transcript` (with or without `--timestamps`) | [`rimo note transcript get <note_id>`](#rimo-note-transcript-get) (`--timestamps` works there too) |
+| `--document` | [`rimo note document get <note_id>`](#rimo-note-document-get) |
+| `--document-id <document_id>` | [`rimo note document get <note_id> <document_id>`](#rimo-note-document-get) |
+| `--list-documents` | [`rimo note document list <note_id>`](#rimo-note-document-list) (leaves the bodies out) |
+| `--meeting-chat` | [`rimo note chat get <note_id>`](#rimo-note-chat-get) |
+| `--transcript` or `--document` together with `--full` | `rimo note get <note_id> --full`: `--full` already prints the whole note, so drop the deprecated flag |
+
+Their rules are unchanged: `--list-documents` / `--document-id` cannot be
+combined with `--transcript` / `--document` / `--full`, `--list-documents` and
+`--document-id` are mutually exclusive, and `--meeting-chat` cannot be combined
+with any of them. The new commands take a note ID or a Rimo link, as
+`rimo note get` does.
 
 **Output — default (stdout, JSON)**
 
@@ -404,7 +481,7 @@ The note's metadata, wrapped in a `note` envelope.
 
 Field reference: [Note](responses.md#note).
 
-**Output — `--list-documents` (stdout, JSON)**
+**Output — `--list-documents`, deprecated (stdout, JSON)**
 
 ```json
 {
@@ -426,10 +503,10 @@ Field reference: [Note](responses.md#note).
 ```
 
 Every document's full `export_markdown` is included, so the response grows with
-the note's content. Add `--excludes export_markdown` when you only need the IDs
-and titles. Field reference: [Document](responses.md#document).
+the note's content. When you only need the IDs and titles, use
+`rimo note document list`, which leaves the bodies out. Field reference: [Document](responses.md#document).
 
-**Output — content flags (stdout, plain text)**
+**Output — `--full` and the deprecated content flags (stdout, plain text)**
 
 These flags print text, not JSON — see
 [Note content](responses.md#note-content) for the exact form of each.
@@ -437,6 +514,354 @@ These flags print text, not JSON — see
 **Errors**
 
 See [Output & errors](output-and-errors.md) for the error JSON shape and exit code.
+
+---
+
+### `rimo note transcript get`
+
+Print a note's transcript as plain text, one `Speaker: content` line per
+speech segment.
+
+**Syntax**
+
+```
+rimo note transcript get <note_id|link> [--format text|json] [--timestamps[=clock]]
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+The speaker name is resolved from the note's participants; a segment whose
+speaker is unknown prints its content only. Consecutive segments of the same
+speaker stay separate lines, and blank segments are skipped. A note without a
+transcript prints nothing.
+
+Like `rimo note get --full`, this command counts toward the daily limit on
+reading note contents.
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` prints plain text; `json` prints the response as JSON. `--fields` / `--excludes` then apply to each segment. |
+| `--timestamps` | string | — | With text output, prefix each line with `[HH:MM:SS]`. A bare `--timestamps` shows the time elapsed from the start of the recording. `--timestamps=clock` shows the clock time in JST: the note's meeting start time (`held_at`) plus the elapsed time. Write it with `=`. |
+
+**Notes**
+
+- `--pretty` is the same as `--format text` on this command.
+- These combinations are rejected (exit 4) before anything is requested:
+  `--format json` with `--pretty` or `--timestamps` (the JSON already carries
+  `start_time` and `end_time`), and `--fields` / `--excludes` with text output
+  (add `--format json`).
+- `--timestamps=clock` adds the elapsed time to the note's meeting start time
+  (`held_at`). That is normally when the recording started; if the meeting
+  start time was changed, the clock times are off by the difference. A note
+  without a meeting start time is rejected (exit 4) before its transcript is
+  read; use `--timestamps` for it.
+
+**Examples**
+
+```bash
+rimo note transcript get note_abc123
+rimo note transcript get note_abc123 --timestamps
+rimo note transcript get note_abc123 --timestamps=clock
+rimo note transcript get note_abc123 --format json
+rimo note transcript get note_abc123 --format json --fields speaker_name,content
+```
+
+**Output (stdout, plain text)**
+
+```
+Yamada: Thanks for joining today.
+Yamada: Let's start with the pricing update.
+Tanaka: Sure, I have the numbers here.
+```
+
+With `--timestamps`:
+
+```
+[00:00:11] Yamada: Thanks for joining today.
+[00:00:15] Yamada: Let's start with the pricing update.
+[00:00:22] Tanaka: Sure, I have the numbers here.
+```
+
+With `--timestamps=clock`, for a meeting that started at 10:00 JST:
+
+```
+[10:00:11] Yamada: Thanks for joining today.
+[10:00:15] Yamada: Let's start with the pricing update.
+[10:00:22] Tanaka: Sure, I have the numbers here.
+```
+
+**Output (`--format json`)**
+
+```json
+{
+  "note_id": "note_abc123",
+  "segments": [
+    {
+      "start_time": 11690,
+      "end_time": 14800,
+      "speaker_uuid": "speaker-1",
+      "speaker_name": "Yamada",
+      "content": "Thanks for joining today."
+    }
+  ]
+}
+```
+
+`start_time` and `end_time` are milliseconds from the start of the recording.
+`speaker_uuid` is left out when no speaker is set, and `speaker_name` when no
+participant matches the speaker.
+`segments` is `[]` when the note has no transcript.
+
+**Errors**
+
+`403` when you cannot read the note; `404` when it does not exist; `429` when
+the daily limit is reached. Errors are always JSON — see
+[Output & errors](output-and-errors.md) for the shape and exit codes.
+
+---
+
+### `rimo note document list`
+
+List the documents of a note (minutes, translations, documents made from other
+templates) without their bodies.
+
+**Syntax**
+
+```
+rimo note document list <note_id|link>
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+Only the documents you can read are listed. The note's main minutes document
+is the one with `primary: true`. The bodies (`export_markdown`) are left out,
+so the output stays small however long the documents are. Read a body with
+[`rimo note document get`](#rimo-note-document-get).
+
+This command does not count toward the daily limit on reading note contents.
+
+**Notes**
+
+- `--pretty` prints a table; `--fields` / `--excludes` select the fields of
+  each document.
+- The `--pretty` table shows `id`, `title` and `updated_at`. To see which
+  document is the primary one, add `--fields id,title,primary`.
+- `rimo note get <note_id> --list-documents` still works and still includes
+  every body, but it is [deprecated](#deprecated-flags).
+- After the list, a `Next:` line on **stderr** gives
+  `rimo note document get <note_id> <document_id>` for the primary document,
+  or for the first one when none is primary. stdout is unchanged, and nothing
+  is printed when the list is empty or the command fails.
+
+**Examples**
+
+```bash
+rimo note document list note_abc123
+rimo note document list note_abc123 --pretty
+rimo note document list note_abc123 --pretty --fields id,title,primary
+rimo note document list note_abc123 --fields id,title,primary
+```
+
+**Output (stdout, JSON)**
+
+```json
+{
+  "documents": [
+    {
+      "id": "v9HNqz6bntLRm9BBaBEM",
+      "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+      "title": "Weekly sync",
+      "primary": true,
+      "locale": "ja-JP",
+      "category": "agenda",
+      "template_mode": "minutes",
+      "created_at": "2026-05-12T08:30:00+09:00",
+      "updated_at": "2026-05-12T10:02:11+09:00"
+    }
+  ]
+}
+```
+
+Fields without a value are left out. `documents` is `[]` when the note has no
+document you can read. Field reference: [Document](responses.md#document).
+
+**Errors**
+
+`403` when you cannot read the note; `404` when it does not exist. Errors are
+always JSON — see [Output & errors](output-and-errors.md) for the shape and
+exit codes.
+
+---
+
+### `rimo note document get`
+
+Print one document of a note as markdown.
+
+**Syntax**
+
+```
+rimo note document get <note_id|link> [document_id] [--format text|json]
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+Without `document_id`, the note's primary document (the one with
+`primary: true` in [`rimo note document list`](#rimo-note-document-list)) is
+printed. A note without a primary document is rejected with `not_found`
+(exit 3); pick one of its documents with `rimo note document list`.
+
+The output is `# <title>`, a blank line, then the body — the same as
+`rimo note get <note_id> --document-id <document_id>`.
+
+This command counts toward the daily limit on reading note contents.
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` prints the document as markdown; `json` prints the response as JSON. `--fields` / `--excludes` then apply to the document. |
+
+**Notes**
+
+- `--pretty` is the same as `--format text` on this command.
+- These combinations are rejected (exit 4) before anything is requested:
+  `--format json` with `--pretty`, and `--fields` / `--excludes` with text
+  output (add `--format json`).
+
+**Examples**
+
+```bash
+rimo note document get note_abc123
+rimo note document get note_abc123 doc_xyz789
+rimo note document get note_abc123 doc_xyz789 --format json --fields id,title,export_markdown
+```
+
+**Output (stdout, plain text)**
+
+```markdown
+# Weekly sync
+
+## Decisions
+
+- ...
+```
+
+**Output — `--format json` (stdout, JSON)**
+
+```json
+{
+  "document": {
+    "id": "v9HNqz6bntLRm9BBaBEM",
+    "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+    "title": "Weekly sync",
+    "primary": true,
+    "locale": "ja-JP",
+    "category": "agenda",
+    "template_mode": "minutes",
+    "export_markdown": "## Decisions\n\n- ...",
+    "created_at": "2026-05-12T08:30:00+09:00",
+    "updated_at": "2026-05-12T10:02:11+09:00"
+  }
+}
+```
+
+Fields without a value are left out. Field reference: [Document](responses.md#document).
+
+**Errors**
+
+`403` when you cannot read the note; `404` when the note or the document does
+not exist, or you cannot read that document; `429` when the daily limit is
+reached. Errors are always JSON — see [Output & errors](output-and-errors.md)
+for the shape and exit codes.
+
+---
+
+### `rimo note chat get`
+
+Print the chat of the web meeting (Zoom / Google Meet) a note was recorded
+from.
+
+**Syntax**
+
+```
+rimo note chat get <note_id|link> [--format text|json]
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+The output is each message, oldest first, as `[HH:MM] sender: text`, with the
+time the message was sent in JST — the same as
+`rimo note get <note_id> --meeting-chat`. The `[HH:MM]` and `sender:` parts are
+dropped when unavailable, a line break inside a message is printed as a space
+so each message stays on one line, and messages without text are skipped. A note whose
+meeting chat was not captured prints nothing and exits 0.
+
+This command counts toward the daily limit on reading note contents.
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--format` | string | `text` | `text` prints the messages as plain text; `json` prints the response as JSON. `--fields` / `--excludes` then apply to each message. |
+
+**Notes**
+
+- `--pretty` is the same as `--format text` on this command.
+- These combinations are rejected (exit 4) before anything is requested:
+  `--format json` with `--pretty`, and `--fields` / `--excludes` with text
+  output (add `--format json`).
+
+**Examples**
+
+```bash
+rimo note chat get note_abc123
+rimo note chat get note_abc123 --format json
+rimo note chat get note_abc123 --format json --fields sender_name,text,sent_at
+```
+
+**Output (stdout, plain text)**
+
+```
+[14:30] Taro Yamada: I'll share the slides
+[14:31] Hanako Sato: Thanks, I can see them
+```
+
+**Output — `--format json` (stdout, JSON)**
+
+```json
+{
+  "web_meeting_chat_messages": [
+    {
+      "id": "bot_abc123_1718000000000000_42",
+      "note_id": "ZJ7Rk5pSFXgBj2l4iQBV",
+      "sender_name": "Taro Yamada",
+      "is_host": true,
+      "platform": "zoom",
+      "text": "I'll share the slides",
+      "sent_at": "2026-06-24T14:30:45.123456+09:00"
+    }
+  ]
+}
+```
+
+`web_meeting_chat_messages` is `[]` when no chat was captured. Field reference:
+[Meeting chat message](responses.md#meeting-chat-message).
+
+**Errors**
+
+`403` when you cannot read the note; `404` when the note does not exist; `429`
+when the daily limit is reached. Errors are always JSON — see
+[Output & errors](output-and-errors.md) for the shape and exit codes.
 
 ---
 
@@ -461,9 +886,9 @@ In `--mode=filter` the `query` is **optional**: omit it to browse by filters alo
 | Flag | Description |
 |------|-------------|
 | `--mode` | `semantic` (default) ranks notes by meaning; `filter` does keyword and/or attribute search with pagination. |
-| `--limit` | Max results for `--mode=semantic`. |
-| `--page` | Page number for `--mode=filter` (1-based, default 1). |
-| `--per` | Page size for `--mode=filter` (default 10, max 100). |
+| `--limit` | Max results for `--mode=semantic`, 1 or more (server default when omitted; the server returns at most 20). A value below 1 exits 4. |
+| `--page` | Page number for `--mode=filter`, 1 to 10000 (default 1). A value outside that range exits 4. |
+| `--per` | Page size for `--mode=filter`, 1 to 100 (default 10). A value outside that range exits 4. |
 | `--content-type` | Limit `--mode=filter` to one of: `all` `transcripts` `headings` `annotations` `title` `document`. |
 | `--team` | `--mode=filter` only: restrict to one or more teams. Repeatable or comma-separated; team IDs come from `rimo team list`. |
 | `--participant` | `--mode=filter` only: restrict to notes with these participant user IDs. Repeatable or comma-separated. |
@@ -547,9 +972,9 @@ Sources:
   - 3K72YiEy2dEius6xpTHy  Q3 planning offsite
 
 Fetch a note:
-  rimo note get wn9K36p46RKJKaktjDvA --document      # markdown
-  rimo note get wn9K36p46RKJKaktjDvA --transcript    # speaker: text
-  rimo note get wn9K36p46RKJKaktjDvA                 # metadata JSON
+  rimo note document get wn9K36p46RKJKaktjDvA    # markdown
+  rimo note transcript get wn9K36p46RKJKaktjDvA  # speaker: text
+  rimo note get wn9K36p46RKJKaktjDvA             # metadata JSON
 ```
 
 The answer streams as the model generates it. The `Sources:` block is the
@@ -579,6 +1004,9 @@ See [Output & errors](output-and-errors.md) for the error JSON shape and exit co
 Create a note with no recording attached. A primary document is created alongside
 it for editing, optionally seeded with markdown.
 
+With `--media-file`, the note is made from a local audio or video file instead: the
+file is uploaded to Rimo and transcribed into the new note.
+
 Requires a token with the `notes:write` scope.
 
 **Syntax**
@@ -596,10 +1024,12 @@ for anything longer, prefer `--markdown-file`.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--title` | string | auto | Note title (defaults to an auto-generated timestamp title) |
+| `--title` | string | auto | Note title (defaults to an auto-generated timestamp title, or the file name with `--media-file`) |
 | `--team` | string | `""` | Create the note under this team (ID from `rimo team list`); defaults to a personal note |
-| `--locale` | string | your setting | Note locale, e.g. `ja-JP` |
+| `--locale` | string | your setting | Note locale, e.g. `ja-JP`; with `--media-file`, the transcription language |
 | `--markdown-file` | string | `""` | Read the initial markdown from a file (`-` for stdin) |
+| `--media-file` | string | `""` | Make the note from this local audio or video file (5 GB or less): upload and transcribe it. Not with markdown content |
+| `--template` | string | `""` | Summary template (custom template) ID; only with `--media-file` |
 
 **Examples**
 
@@ -611,6 +1041,8 @@ rimo note create --markdown-file draft.md --team team_abc123
 cat draft.md | rimo note create --markdown-file - --title "Blog draft"
 rimo note create --title "Blog draft" --dry-run             # preview, no note created
 rimo note create --title "Blog draft" --fields id           # just the new IDs
+rimo note create --media-file standup.m4a                   # transcribe a local recording
+rimo note create --media-file call.mp4 --team team_abc123 --locale en-US --title "Kickoff"
 ```
 
 **Output (stdout, JSON)**
@@ -628,10 +1060,26 @@ Field reference: [Note](responses.md#note) and [Document](responses.md#document)
 With `--dry-run` the response is a placeholder example plus `"dry_run": true` —
 see [Dry-run output](responses.md#dry-run-output).
 
+With `--media-file` the output is the transcription's response, `{"note": {...}}`:
+there is no document yet, because the summary is written after transcription. The
+command returns as soon as transcription has started. The upload resumes by itself if
+the connection drops, and transcription is requested once: after a server or network
+error, check `rimo note list` before running the command again.
+
+The printed note leaves out `source` and `participants`. `rimo note get` on the
+same note still returns those fields.
+
+With `--media-file`, `--dry-run` checks the inputs and the upload-URL request against
+the API specification and prints the specification's placeholder response, as it does
+for a text note. No media is uploaded and `/transcribe` is not called, so the output is
+neither a real upload URL nor a transcription result.
+
 **Errors**
 
 `400` for a malformed body, an unsupported `locale`, or a disabled channel; `403`
-if you are not a member of the given team. See
+if you are not a member of the given team. With `--media-file`: `409` if the upload was
+already used for a note; the file, `--team` and `--locale` are checked before anything is
+uploaded. See
 [Output & errors](output-and-errors.md) for the error JSON shape and exit code.
 
 ---
@@ -652,7 +1100,7 @@ rimo note append <note_id> <document_id> [markdown] [flags]
 The markdown is required — pass it as the positional argument or via
 `--markdown-file` (`-` reads stdin), not both. For multi-line markdown inline,
 use bash/zsh `$'…'` quoting (`\n` = newline). Find a note's document IDs with
-`rimo note get <note_id> --list-documents`.
+`rimo note document list <note_id>`.
 
 **Flags**
 
@@ -694,6 +1142,475 @@ not a preview of your merge — see [Dry-run output](responses.md#dry-run-output
 `404` for an unknown note or document; `409` if the note or document is locked.
 See [Output & errors](output-and-errors.md) for the error JSON shape and exit code.
 
+### `rimo note asset list`
+
+List the file attachments — uploaded files and images embedded in the body —
+referenced by a note's documents.
+
+**Syntax**
+
+```
+rimo note asset list <note_id|link> [--document-id <document_id>]
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+By default, lists attachments across every document on the note. Pass
+`--document-id` to scope the listing to one document instead. Find a note's
+document IDs with `rimo note document list <note_id>`.
+
+Each attachment carries a `summary_status` that says whether its short
+`summary` is available. `summary` is included exactly when `summary_status` is
+`completed`:
+
+| `summary_status` | Meaning |
+|------------------|---------|
+| `none` | No summary for now, and analysis may not have started yet: a newly uploaded attachment can show `none` for a short time before it moves to `pending` or `processing`. Also used when the file type is not analyzed, nothing readable was found in it, or an image was skipped because the note already has the maximum number of analyzed images (200) |
+| `pending` | Waiting to be analyzed |
+| `processing` | Being analyzed |
+| `completed` | The summary is available |
+| `failed` | The latest analysis failed; some failures are retried automatically, so it can still change |
+
+> Attachment analysis is currently enabled for selected organizations only. In
+> other organizations every attachment shows `none`, and `rimo note asset get`
+> reports `Not analyzed`.
+
+Use `rimo note asset get` for the full analysis and the extracted text.
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--document-id` | string | `""` | List assets for this document only, instead of every document on the note |
+
+**Examples**
+
+```bash
+rimo note asset list note_abc123
+rimo note asset list note_abc123 --document-id doc_xyz789
+rimo note asset list note_abc123 --fields id,name
+rimo note asset list 'https://rimo.app/shares/<token>'   # a note shared with you by link
+```
+
+**Output (stdout, JSON)**
+
+```json
+{
+  "assets": [
+    {
+      "id": "b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d",
+      "name": "2026Q3_pricing.pptx",
+      "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "size_bytes": 4194304,
+      "uploaded_at": "2026-08-06T15:04:05Z",
+      "summary_status": "completed",
+      "summary": "Proposed Q3 price changes per plan and the migration schedule."
+    }
+  ]
+}
+```
+
+**Output (stdout, `--pretty`, 100 columns)**
+
+```
+ID                                    NAME          SUMMARY STATUS  UPLOADED AT (JST)  MIME TYPE
+b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d  2026Q3_pric…  completed       2026-08-07 00:04   application/…
+
+1 asset
+```
+
+Field reference: [Asset](responses.md#asset).
+
+**Errors**
+
+`403` without access to the note; `404` for an unknown note or document.
+See [Output & errors](output-and-errors.md) for the error JSON shape and exit code.
+
+### `rimo note asset get`
+
+Show one attachment: its details, the summary and other results of its
+analysis, and the text extracted from the file, as Markdown.
+
+**Syntax**
+
+```
+rimo note asset get <note_id|link> <asset_id> [--json]
+```
+
+Instead of the note ID you can pass a Rimo link to the note — a note link,
+a share link or an older share link — exactly as with
+[`rimo note get`](#rimo-note-get), with the same errors.
+
+Get attachment IDs from `rimo note asset list <note_id>`.
+
+The Markdown has a header with the attachment's details and analysis state,
+then `## Summary` when the analysis produced one, and finally `## Content`
+with the extracted text exactly as stored — including its
+`<!-- @loc page_from=… page_to=… -->` page markers.
+
+Anything short of a complete result is stated in a note above the content:
+
+| Situation | What the output says |
+|-----------|----------------------|
+| The attachment has not been analyzed (for example, it was uploaded before attachment analysis was available) | `Not analyzed` — no summary or content |
+| The analysis is queued or still running | `Analysis pending` / `Analysis in progress` — try again later |
+| The file type is not analyzed | `Not supported` |
+| The image was skipped because the note already has the maximum number of analyzed images (200); the analysis status is `skipped` with error code `image_limit_reached` | `Not analyzed` — no summary or content |
+| The analysis failed | `Analysis failed` with the error code; text extracted before the failure is still shown when there is some |
+| Only part of the file could be read | `Partial coverage` |
+| Images or charts were not read | `Unread visuals` with their pages |
+| The text is larger than 1 MiB | `Truncated` — the first 1 MiB is shown, with the full size |
+
+This command only reads results that already exist; it never starts or
+re-runs an analysis. Like `rimo note get --full`, it counts toward the daily
+limit on reading note contents.
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--json` | bool | `false` | Print the response as JSON instead of Markdown. `--fields` / `--excludes` / `--pretty` then apply to its top-level keys. |
+
+**Examples**
+
+```bash
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d --json
+rimo note asset get note_abc123 b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d --json --excludes content
+```
+
+**Output (stdout, Markdown)**
+
+```markdown
+# 2026Q3_pricing.pdf
+
+- ID: b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d
+- Type: application/pdf
+- Size: 205.9 KB
+- Uploaded: 2026-08-06T15:04:05Z
+- Analysis: completed
+- Coverage: text
+- Pages: 2
+- Vision applied: no
+- Document type: pricing proposal
+- Language: en
+
+## Summary
+
+Proposed Q3 price changes per plan and the migration schedule.
+
+## Content
+
+<!-- @loc page_from=1 page_to=1 -->
+## Q3 pricing
+...
+```
+
+With `--json`: `{asset, analysis, content, content_size_bytes, content_truncated}` —
+see [AssetDetail](responses.md#assetdetail).
+
+**Errors**
+
+`403` when you cannot read the note; `404` when the note does not exist, or
+the attachment is not one `rimo note asset list` shows for it; `429` when the
+daily limit is reached. Errors are always JSON — see
+[Output & errors](output-and-errors.md) for the shape and exit codes.
+
+### `rimo note asset upload`
+
+Upload a local file and insert it into a note's document as an image or file,
+in one step: create the asset record, upload the file bytes to the signed URL
+the backend returns, then attach it.
+
+Requires edit access to the note and the `notes:write` scope.
+
+**Syntax**
+
+```
+rimo note asset upload <note_id> <file> [flags]
+```
+
+Omit `--document-id` to attach to the note's primary document (created if it
+doesn't exist yet). Pass `--document-id` to attach to one exact document
+instead (from `rimo note document list <note_id>`) — that document must
+already exist; there is no fallback to the primary document.
+
+Without `--section-title`, `--position` places the file at the start or end of
+the document. With `--section-title`, it places it in the section under that
+heading instead: `start` right after the heading, `end` (the default) at the
+end of the section, after any subsections. If no heading matches, the command
+fails with a 404 and the document is not changed.
+
+The heading text must match exactly, including case: `Backend` and `backend`
+are different headings. Surrounding spaces and leading `#` marks are ignored.
+
+If several headings have the same text, the file is placed relative to the
+first one. The upload still succeeds — exit code 0 and the same JSON on
+stdout — and a warning is printed to stderr:
+
+```text
+warning: Multiple headings named "Backend" were found. The attachment was placed relative to the first matching heading.
+```
+
+The MIME type is always auto-detected from the file extension — there is no
+override flag. Supported types: images (`.jpg`, `.jpeg`, `.png`, `.webp`),
+PDF (`.pdf`), and Office documents (`.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`,
+`.pptx`). A file with any other extension, or no extension, is rejected
+before any request is made.
+
+Maximum file size: 10MB for images, 100MB for other files. An oversized file
+is rejected locally, before any request is made; the backend enforces the
+same limit as the final authority.
+
+The attach flags are checked the same way, before the asset is created, so a
+value the attach step would refuse never leaves an uploaded file behind:
+`--alt`, `--width`, `--height` and `--section-title` must be within the limits
+in the table, a non-empty `--position` must be `start` or `end`, a given
+`--section-title` must have text left after surrounding spaces and leading `#`
+marks are removed (omit the flag to place the file in the document), and a
+given `--document-id` must not be blank, `.` or `..` (omit the flag for the
+primary document). Any of these exits with `validation_error` (exit 4).
+
+**Flags**
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--document-id` | string | not sent | Attach to this document instead of the note's primary document |
+| `--name` | string | file's base name | Asset name |
+| `--alt` | string | not sent | Alt text for an image, up to 1000 characters (omitted — the backend defaults it to the asset's name) |
+| `--width` | int | not sent | Image width in pixels, 1–10000 |
+| `--height` | int | not sent | Image height in pixels, 1–10000 |
+| `--position` | string | `end` | Insertion position: `start` or `end` |
+| `--section-title` | string | not sent | Exact, case-sensitive heading text of the section to insert into, up to 1000 characters |
+
+**Examples**
+
+```bash
+rimo note asset upload note_abc123 pricing.pptx
+rimo note asset upload note_abc123 diagram.png --document-id doc_xyz789
+rimo note asset upload note_abc123 report.pdf --position start
+rimo note asset upload note_abc123 spec.pdf --section-title "Architecture" --position start
+rimo note asset upload note_abc123 photo.jpg --alt "Team photo" --width 1200 --height 800
+rimo note asset upload note_abc123 pricing.pptx --dry-run   # preview the create-asset request only
+```
+
+**Output (stdout, JSON)**
+
+```json
+{
+  "asset": { "id": "b1f0c2d4-5e6a-47b8-9c0d-1e2f3a4b5c6d", "name": "pricing.pptx", "...": "..." },
+  "document": { "id": "doc_xyz789", "primary": true, "...": "..." }
+}
+```
+
+Field reference: [Asset](responses.md#asset) and [Document](responses.md#document).
+With `--dry-run`, only the create-asset step is simulated — the upload and
+attach steps need a real signed URL and asset ID from a real response, which a
+client-side simulation can't produce. Response is a placeholder example plus
+`"dry_run": true`; see [Dry-run output](responses.md#dry-run-output).
+
+**Errors**
+
+`validation_error` (exit 4, no request sent) for an unsupported file type, an
+oversized file, or an attach flag value refused above; from the backend: `400`
+(also exit 4) for a value it refuses, such as a `--name` over 255 characters;
+`403` without edit access, or if file uploads are disabled for your
+organization; `404` for an unknown note, or a `--document-id` that
+doesn't belong to (or isn't accessible on) the note; `409` if the note or
+document is locked. See [Output & errors](output-and-errors.md) for the error
+JSON shape and exit code.
+
+---
+
+### Note media: `rimo note frames`, `storyboard`, `clip`, `media-usage`
+
+Four commands let you (or an AI agent) see a note's video: exact frames at
+given times, a storyboard image of a range, and short clips of the video or
+audio, plus the quota left for them. They are read-only.
+
+**Access.** Note media is on for every organization. If your organization's
+admin (or, for a note of another organization, that organization's admin) has
+turned it off, every one of these commands fails with `feature_disabled` (HTTP
+`403`, exit 2); retrying does not help.
+
+**Times.** A time is milliseconds from the start of the video (decimals
+allowed, e.g. `754321.5`) or `HH:MM:SS(.fff)` / `MM:SS(.fff)` (e.g.
+`00:12:34.3215`). It is sent exactly as written, never rounded: the frame
+returned for a time `t` is the one on screen at `t` (the last frame whose
+presentation time is at or before `t`).
+
+**Quotas.** A note counts once per day against a media limit of 20 notes per
+day (`media_notes_per_day`), shared by `frames`, `storyboard` and `clip` and
+separate from the daily limit on reading note contents. Frames and clip time
+have per-note daily budgets (fetching the same frame or range again is free for
+those), and media requests are limited to 20 per minute and 300 per day. When
+a limit is reached the command fails with `rate_limit_exceeded` (exit 1), and
+`details` names the `limit_scope`, `limit`, `used` and `reset_at`. In the quota
+counters, `limit: 0` means no limit — you are exempt from that quota, not out
+of it. Check the counters first with `rimo note media-usage`.
+
+**Note links.** Instead of the note ID, all four commands take a Rimo link to
+the note — a note link, a share link or an older share link — exactly as
+[`rimo note get`](#rimo-note-get) does, with the same errors. File names and
+output always use the note's ID, never a share link's token.
+
+`--dry-run` is refused (exit 4) on all four commands.
+
+#### `rimo note frames`
+
+Save the video frames shown at the given times as JPEG files.
+
+```
+rimo note frames <note_id|link> --at <time> [--at <time>...] [--offset-frames N] [--width 512|768|1280] [--output-dir DIR]
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--at` | time | — | Time of a frame. Repeat it for up to 10 frames. Required. |
+| `--offset-frames` | int | `0` | Step this many frames from each selected frame (`-300` to `300`; negative = earlier), to walk a scene frame by frame. |
+| `--width` | int | `768` | Image width in px: `512`, `768` or `1280`; never larger than the video. |
+| `--output-dir` | string | `.` | Directory to save the JPEG files in (created if missing). |
+
+Each frame is saved as `<note_id>_<frame time>ms.jpg`. stdout is the response
+with each frame's image replaced by the saved file's path (`file`), plus each
+frame's own time (`frame_pts_ms`), the previous and next frame times, the
+transcript around it, and the quota usage after the call. `--fields` /
+`--excludes` apply to each frame.
+
+```bash
+rimo note frames note_abc123 --at 00:12:34.3215 --at 754400
+rimo note frames note_abc123 --at 12:34 --offset-frames 1 --output-dir frames
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "frames": [
+    {
+      "requested_ms": 754321.5,
+      "offset_frames": 0,
+      "frame_pts_ms": 754300,
+      "prev_frame_pts_ms": 754266.7,
+      "next_frame_pts_ms": 754333.3,
+      "width": 768,
+      "height": 432,
+      "mime_type": "image/jpeg",
+      "file": "note_abc123_754300ms.jpg",
+      "transcript": [{ "start_ms": 752000, "end_ms": 756000, "speaker": "Yamada", "text": "Here is the new pricing slide." }]
+    }
+  ],
+  "usage": { "frames": { "used": 1, "limit": 60, "resets_at": "2026-12-12T00:00:00Z" } }
+}
+```
+
+#### `rimo note storyboard`
+
+Save one JPEG that lays out evenly spaced exact frames of a range as a grid —
+the cheapest way to look over what happens on screen before picking exact
+moments with `rimo note frames`.
+
+```
+rimo note storyboard <note_id|link> --from <time> --to <time> [--count N] [--cell-width 256|320|384] [-o FILE]
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--from` | time | — | Start of the range. Required. |
+| `--to` | time | — | End of the range (included); at most 120 seconds after `--from`. Required. |
+| `--count` | int | `9` | Number of cells, `2` to `16`. Each cell counts as one frame against the per-note frame budget. |
+| `--cell-width` | int | `320` | Width of each cell in px: `256`, `320` or `384`. |
+| `-o`, `--output` | string | `<note_id>_storyboard_<from>-<to>ms.jpg` | File to save the JPEG to. |
+
+stdout is the response with the image replaced by the file's path (`file`);
+`cells` gives each cell's time and position in the image, and `transcript` the
+speech in the range. `--fields` / `--excludes` apply to each cell.
+
+```bash
+rimo note storyboard note_abc123 --from 10:00 --to 11:30
+rimo note storyboard note_abc123 --from 600000 --to 690000 --count 16 -o board.jpg
+```
+
+#### `rimo note clip`
+
+Cut one or more ranges of a note's recording and join them, in time order,
+into one mp4 (video) or m4a (audio only). Each cut is exact. Overlapping or
+touching ranges are merged; the total after merging is at most 120 seconds.
+
+```
+rimo note clip <note_id|link> --range FROM-TO [--range FROM-TO...] [--format video|audio] [-o FILE]
+```
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--range` | `FROM-TO` | — | A range to cut; each side is a time. Repeat it for up to 10 ranges. Required. |
+| `--format` | string | `video` | `video` (mp4) or `audio` (m4a). |
+| `-o`, `--output` | string | — | Also download the clip to this file. |
+
+stdout carries a download URL valid for 15 minutes (`clip.url`) and the
+normalized ranges. With `-o`, the clip is also saved to that file and its path
+is added as `clip.file`. If that download fails, the JSON is still printed with
+the error as `clip.download_error`, a warning goes to stderr and the exit code
+is 1 — download the clip from `clip.url` before `clip.expires_at`. Asking for
+the same ranges again returns the file already made. An AI model cannot watch
+video: to see what is on screen, use `storyboard` or `frames`.
+
+```bash
+rimo note clip note_abc123 --range 10:00-10:30 --range 754321.5-760000 -o clip.mp4
+rimo note clip note_abc123 --range 00:05:00-00:06:00 --format audio -o clip.m4a
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "clip": {
+    "url": "https://storage.googleapis.com/...",
+    "expires_at": "2026-12-11T10:15:00Z",
+    "ranges": [{ "from_ms": 600000, "to_ms": 630000 }],
+    "duration_ms": 30000,
+    "format": "video",
+    "mime_type": "video/mp4",
+    "file": "clip.mp4"
+  },
+  "usage": { "clip_ms": { "used": 30000, "limit": 600000, "resets_at": "2026-12-12T00:00:00Z" } }
+}
+```
+
+#### `rimo note media-usage`
+
+Show whether the note has a video, its length, and the media quotas after the
+calls made so far. This command consumes no quota.
+
+```
+rimo note media-usage <note_id|link>
+```
+
+```json
+{
+  "note_id": "note_abc123",
+  "has_video": true,
+  "duration_ms": 1200000,
+  "usage": {
+    "frames": { "used": 3, "limit": 60, "resets_at": "2026-12-12T00:00:00Z" },
+    "clip_ms": { "used": 0, "limit": 600000, "resets_at": "2026-12-12T00:00:00Z" },
+    "requests_per_minute": { "used": 1, "limit": 20 },
+    "requests_per_day": { "used": 4, "limit": 300, "resets_at": "2026-12-12T00:00:00Z" },
+    "media_notes_per_day": { "used": 1, "limit": 20, "resets_at": "2026-12-12T00:00:00Z" }
+  }
+}
+```
+
+**Errors (all four commands)**
+
+`feature_disabled` (`403`, exit 2) when your organization (or the note's
+organization) has turned note media off; `403` when you
+cannot read the note; `404` when it does not exist; `429`
+`rate_limit_exceeded` (exit 1) when a quota is reached; `504` when the media
+work took too long — retry with fewer times, a shorter range or a smaller
+`--count`, not the same request. Errors are always JSON — see
+[Output & errors](output-and-errors.md).
+
 ---
 
 ## Teams
@@ -713,7 +1630,7 @@ rimo team list [--page-size <int>] [--page-token <string>] [--include-organizati
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--page-size` | int | `0` | Page size (`0` lets the server pick the default, currently 20) |
+| `--page-size` | int | `0` | Page size (`0` lets the server pick the default, currently 20; the server uses at most 1000). A negative value exits 4. |
 | `--page-token` | string | `""` | Cursor from a previous call's `next_page_token` |
 | `--include-organization` | bool | `false` | Also return your organization's own folder (see below) |
 
@@ -806,7 +1723,7 @@ MCP client. See [What you can do with MCP](mcp.md) and the
 
 Upgrade the installed binary to the latest release.
 
-`rimo upgrade` always installs the **latest** release — there is no flag to pin or downgrade to an older version. The release archive is downloaded over HTTPS and its checksum is verified against the release's `checksums.txt` before the running binary is replaced; no login is required.
+`rimo upgrade` installs the **latest** release when it is newer than the running version — there is no flag to pin or downgrade to an older version. The release archive is downloaded over HTTPS and its checksum is verified against the release's `checksums.txt` before the running binary is replaced; no login is required.
 
 **Syntax**
 
@@ -827,9 +1744,17 @@ One of:
 
 ```
 Already on the latest version (v1.0.0).
+Already on v1.1.0, which is newer than the latest release (v1.0.0). Nothing to install.
 Update available: v1.0.0 → v1.1.0. Run: rimo upgrade
 Upgraded rimo from v1.0.0 → v1.1.0.
 ```
+
+Only a newer release is installed. If the latest release is older than the
+running version (for example, after a release was withdrawn), nothing is
+installed. To install a specific release, follow
+[Manual install](installation.md#manual-install). If the latest release's tag
+is not a full version (`v1.2.3`, optionally with a prerelease suffix such as
+`-rc.1`), the command fails with an error and installs nothing.
 
 Progress messages go to **stderr**, so a script capturing stdout sees only the
 final status line.

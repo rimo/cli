@@ -127,7 +127,7 @@ You only ever see what **you** can see in Rimo, and the connection is read-only 
 - [What you can do with MCP](mcp.md) — the tools and example prompts, once you are connected
 - [Rimo in Claude](rimo-in-claude.md) — the same thing for Claude
 - [Rimo in ChatGPT](rimo-in-chatgpt.md) — the same thing for ChatGPT
-- [Rimo in Gemini](rimo-in-gemini.md) — the same thing for Gemini Spark
+- [Rimo in Gemini](rimo-in-gemini.md) — the same thing for Gemini
 - [Rimo in Notion](rimo-in-notion.md) — the same thing for a Notion Custom Agent
 - [Rimo in Microsoft Copilot](rimo-in-microsoft.md) — connect through a Copilot Studio agent using DCR
 - [Authentication](authentication.md) — how Rimo sign-in and accounts work

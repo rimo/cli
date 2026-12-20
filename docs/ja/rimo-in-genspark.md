@@ -127,7 +127,7 @@ Genspark が Rimo を呼び出し、自分の Rimo アカウントで閲覧で�
 - [MCP でできること](mcp.md) — 接続後に使えるツールと質問の例
 - [Claude で Rimo を使う](rimo-in-claude.md) — Claude 向けの同じ手順
 - [ChatGPT で Rimo を使う](rimo-in-chatgpt.md) — ChatGPT 向けの同じ手順
-- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini Spark 向けの同じ手順
+- [Gemini で Rimo を使う](rimo-in-gemini.md) — Gemini 向けの同じ手順
 - [Notion で Rimo を使う](rimo-in-notion.md) — Notion のカスタムエージェント向けの同じ手順
 - [Microsoft Copilot で Rimo を使う](rimo-in-microsoft.md) — DCR で Copilot Studio エージェントに接続する
 - [認証](authentication.md) — Rimo のサインインとアカウントの仕組み
