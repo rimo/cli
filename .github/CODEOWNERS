@@ -1,0 +1,3 @@
+# レビュアー（主担当・副担当）。正のデータは rimo/rimo-develop の docs/data/repo-reviewers.tsv（説明: docs/repo-reviewers.ja.md）
+# 2 人以上は同じ行に並べる（別の行に分けると後の行だけが効き、前の行の人は外れる）
+* @anujpatel03 @yyamada12
